@@ -434,6 +434,7 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
     // The load governor only runs in the call; nothing lowers the segmentation rate here.
     setPerformanceProfile: () => {},
     setPhotoInterval: () => false,
+    setOutputExperiment: () => false,
     canAutoUpgradeQuality: () => false,
     rememberAutoHigh: () => {},
     handleUpload,

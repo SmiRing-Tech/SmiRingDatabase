@@ -442,6 +442,20 @@ export function useBackgroundEffect(isGuest = false) {
     [getCameraTrack],
   );
 
+  /**
+   * The governor's output experiment (useLoadGovernor): composite smaller, or pause segmentation,
+   * on the running processor for a few seconds; null ends it. False when there's no worker
+   * pipeline to run it on.
+   */
+  const setOutputExperiment = useCallback(
+    (experiment: { outputScale?: number; segmentPaused?: boolean } | null): boolean => {
+      const processor = getCameraTrack()?.getProcessor();
+      if (!(processor instanceof WorkerBackgroundProcessor)) return false;
+      return processor.setExperiment(experiment ?? {});
+    },
+    [getCameraTrack],
+  );
+
   // Diagnostics timeline (lib/connectDiagnostics). `error` also carries the automatic
   // high <-> balanced switch messages, which is the main thing worth seeing there.
   useEffect(() => {
@@ -464,6 +478,7 @@ export function useBackgroundEffect(isGuest = false) {
     setQuality,
     setPerformanceProfile,
     setPhotoInterval,
+    setOutputExperiment,
     /**
      * Whether the governor may try 'high' (its step-1 restore trial): a desktop, the worker
      * pipeline (it swaps the model in place — the main-thread one rebuilds, and an automatic

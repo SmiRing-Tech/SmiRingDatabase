@@ -58,6 +58,9 @@ export type SegmentReply =
       workMs: number;
       /** segmentForVideo up to its callback, i.e. the inference alone. */
       segmentMs: number;
+      /** Sampled (at most once a second): how long gl.finish() waited after drawing the mask, ms —
+       *  the GPU work this request queued that wasn't done yet when the CPU side was. See GPU_PROBE_MS. */
+      gpuWaitMs?: number;
       sentAt: number;
     }
   | { ok: false; sentAt: number };
@@ -72,6 +75,15 @@ void main() {
   float confidence = texture(u_mask, texCoords).r;
   fragColor = vec4(confidence, confidence, confidence, 1.0);
 }`;
+
+/**
+ * How often to time a gl.finish() (2026-12-01). WebGL calls only queue GPU work, so workMs is the
+ * CPU side; the GPU's own time (and any wait behind other GPU work on the machine) is invisible
+ * until something syncs. Finishing once a second makes it visible at the cost of one stall a
+ * second that the transfer below would mostly have paid anyway.
+ */
+const GPU_PROBE_MS = 1000;
+let lastGpuProbeAt = 0;
 
 /** This many failed frames in a row means the segmenter is broken, not unlucky. */
 const MAX_CONSECUTIVE_FAILURES = 10;
@@ -143,8 +155,15 @@ function onFrame({ frame, sentAt }: SegmentRequest) {
     if (stopped || !segmenter) return;
     const segmentMs = segmentToCanvas(frame);
     if (segmentMs !== null) {
+      let gpuWaitMs: number | undefined;
+      const probeAt = performance.now();
+      if (probeAt - lastGpuProbeAt >= GPU_PROBE_MS) {
+        lastGpuProbeAt = probeAt;
+        gl.finish();
+        gpuWaitMs = performance.now() - probeAt;
+      }
       const mask = canvas.transferToImageBitmap();
-      reply = { ok: true, mask, quality, invert, maskGrid, workMs: performance.now() - t0, segmentMs, sentAt };
+      reply = { ok: true, mask, quality, invert, maskGrid, workMs: performance.now() - t0, segmentMs, gpuWaitMs, sentAt };
     }
   } catch (err) {
     console.error('[bg-segmenter] frame failed:', err);

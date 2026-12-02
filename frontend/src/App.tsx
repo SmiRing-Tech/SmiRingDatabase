@@ -3,6 +3,7 @@ import BackgroundBlurLabPage from './pages/Dev/BackgroundBlurLabPage';
 import MatteEdgeLabPage from './pages/Dev/MatteEdgeLabPage';
 import TemporalLayerLabPage from './pages/Dev/TemporalLayerLabPage';
 import ScreenShareLabPage from './pages/Dev/ScreenShareLabPage';
+import ConnectCheckPage from './pages/Dev/ConnectCheckPage';
 import NoiseCancelLabPage from './pages/Dev/NoiseCancelLabPage';
 import AudioGainLabPage from './pages/Dev/AudioGainLabPage';
 import { useEffect } from 'react';
@@ -197,6 +198,9 @@ const router = createBrowserRouter([
   { path: '/dev/temporal-lab', element: <TemporalLayerLabPage /> },
   // 画面共有の計測：PCの中だけで送受信するのでサーバーもログインも不要。遅いPCの持ち主に送れるよう公開。
   { path: '/dev/share-lab', element: <ScreenShareLabPage /> },
+  // 映像チェック（背景エフェクトありで映像が相手に届くか、原因の切り分け）：PCの中だけで送受信するので公開。
+  //   数値の結果はログインしていればテレメトリ(room=connect-check)にも記録される。
+  { path: '/dev/connect-check', element: <ConnectCheckPage /> },
   ...(import.meta.env.DEV ? [{ path: '/dev/noise-cancel-lab', element: <NoiseCancelLabPage /> }] : []),
 
   // 1. 公開ルート

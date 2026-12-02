@@ -55,6 +55,15 @@ export interface CompositorSettings {
   matteSync: boolean;
   /** Photo mode: process and send one frame per this many ms; 0 = every frame. */
   photoIntervalMs: number;
+  /**
+   * Cause-finding experiments (the governor's output experiment and /dev/connect-check, 2026-12-01).
+   * `outputScale`: composite and send at this fraction of the camera's size (1 = as is). It shows
+   * whether the slow hand-over to the sender scales with the pixels we produce. `segmentPaused`:
+   * stop asking for mattes and keep using the last one (frames go out with it, none held) — takes
+   * the segmenter's GPU work away. Both are temporary; nothing in the call sets them for good.
+   */
+  outputScale?: number;
+  segmentPaused?: boolean;
 }
 
 /** Where frames come from and go to; see the header. */
@@ -140,6 +149,33 @@ export interface CompositorStats {
    */
   inputWaitMs: number;
   writeMs: number;
+  /**
+   * The GPU's side (2026-12-01: writing a frame took 47-80ms instead of ~25 on the machines that
+   * lost camera frames, and got slower exactly when compositing/segmenting did). WebGL only queues
+   * work, so compositeMs is the CPU side. Sampled about once a second: how long gl.finish() waited
+   * after compositing a frame (`gpuWaitMs*`, `gpuProbes`) and after the segmenter drew a mask
+   * (`segGpu*`). Every frame: the time to make the output VideoFrame from the canvas
+   * (`frameCreateMsTotal`). Large GPU waits = the GPU (ours, or shared with the rest of the
+   * machine) is the bottleneck; small ones with a slow write = it's past the GPU, inside Chrome.
+   */
+  gpuProbes: number;
+  gpuWaitMsTotal: number;
+  gpuWaitMsMax: number;
+  segGpuProbes: number;
+  segGpuWaitMsTotal: number;
+  segGpuWaitMsMax: number;
+  frameCreateMsTotal: number;
+  /**
+   * Sampled about once a second (half a second after the GPU probe): an output frame copied back
+   * to CPU memory (VideoFrame.copyTo), ms from asking to done. A software encoder needs this very
+   * conversion of our GPU-made frames — a camera frame doesn't — so slow here with small GPU waits
+   * points at the read-back. Async: never holds the pipeline.
+   */
+  readbackProbes: number;
+  readbackMsTotal: number;
+  readbackMsMax: number;
+  /** This worker's own 100ms timer firing late, worst ms: a busy or starved worker thread. */
+  timerLagMaxMs: number;
 }
 
 export type CompositorResponse =
@@ -207,6 +243,17 @@ const emptyStats = (): CompositorStats => ({
   outputWaitMs: 0,
   inputWaitMs: 0,
   writeMs: 0,
+  gpuProbes: 0,
+  gpuWaitMsTotal: 0,
+  gpuWaitMsMax: 0,
+  segGpuProbes: 0,
+  segGpuWaitMsTotal: 0,
+  segGpuWaitMsMax: 0,
+  frameCreateMsTotal: 0,
+  readbackProbes: 0,
+  readbackMsTotal: 0,
+  readbackMsMax: 0,
+  timerLagMaxMs: 0,
 });
 /** Camera timestamp (µs) of the frame the current matte was made from, and when it arrived. */
 let matteFrameTimestamp: number | null = null;
@@ -216,6 +263,54 @@ const held: { frame: VideoFrame; arrivedAt: number }[] = [];
 /** Segmentation requests out right now, oldest first: the frame's timestamp and when it was asked.
  *  The segmenter answers them in order. */
 let inFlight: { timestamp: number; at: number }[] = [];
+/** A gl.finish() after compositing about this often, timed (see CompositorStats.gpuProbes). */
+const GPU_PROBE_MS = 1000;
+let lastGpuProbeAt = 0;
+/** Read-back probe (CompositorStats.readbackProbes): its own timer phase and a reused buffer. */
+let lastReadbackAt = -GPU_PROBE_MS / 2;
+let readbackBusy = false;
+let readbackBuffer: Uint8Array | null = null;
+
+function probeReadback(out: VideoFrame) {
+  const now = performance.now();
+  if (readbackBusy || now - lastReadbackAt < GPU_PROBE_MS) return;
+  if (now - lastGpuProbeAt < GPU_PROBE_MS / 4) return; // not right after a gl.finish probe
+  lastReadbackAt = now;
+  let copy: VideoFrame;
+  try {
+    copy = out.clone();
+  } catch {
+    return;
+  }
+  readbackBusy = true;
+  const finish = () => {
+    readbackBusy = false;
+    copy.close();
+  };
+  try {
+    const size = copy.allocationSize();
+    if (!readbackBuffer || readbackBuffer.byteLength < size) readbackBuffer = new Uint8Array(size);
+    const startedAt = performance.now();
+    copy
+      .copyTo(readbackBuffer)
+      .then(() => {
+        const ms = performance.now() - startedAt;
+        stats.readbackProbes += 1;
+        stats.readbackMsTotal += ms;
+        stats.readbackMsMax = Math.max(stats.readbackMsMax, ms);
+      })
+      .catch(() => {})
+      .finally(finish);
+  } catch {
+    finish();
+  }
+}
+
+/** Worker timer lateness (CompositorStats.timerLagMaxMs). */
+const LAG_TICK_MS = 100;
+let lagTimer: ReturnType<typeof setInterval> | undefined;
+let lastLagTick = 0;
+
 /** Every output goes through this chain, so frames leave in order whoever sends them. */
 let outputChain: Promise<void> = Promise.resolve();
 let stats = emptyStats();
@@ -275,7 +370,7 @@ function maxInFlight() {
 
 /** Asks for this frame's matte if one is due and there's room; true when it was asked for. */
 function requestMatte(frame: VideoFrame): boolean {
-  if (!segmenterPort || inFlight.length >= maxInFlight()) return false;
+  if (settings.segmentPaused || !segmenterPort || inFlight.length >= maxInFlight()) return false;
   const now = performance.now();
   if (!segmentationDue(now)) return false;
   lastSegmentationAt = now;
@@ -327,6 +422,11 @@ function handleSegmentReply(reply: SegmentReply) {
   stats.segmentMsTotal += reply.segmentMs;
   stats.segmentMsMax = Math.max(stats.segmentMsMax, reply.segmentMs);
   stats.segmenterWorkMsTotal += reply.workMs;
+  if (reply.gpuWaitMs !== undefined) {
+    stats.segGpuProbes += 1;
+    stats.segGpuWaitMsTotal += reply.gpuWaitMs;
+    stats.segGpuWaitMsMax = Math.max(stats.segGpuWaitMsMax, reply.gpuWaitMs);
+  }
   stats.maskLatencyMsTotal += performance.now() - reply.sentAt;
 }
 
@@ -346,7 +446,12 @@ function attachSegmenter(port: MessagePort) {
  */
 function renderFrame(frame: VideoFrame, hasOwnMatte = false): VideoFrame | null {
   const t0 = performance.now();
-  compositor.resize(frame.displayWidth, frame.displayHeight);
+  const scale = Math.min(1, Math.max(0.25, settings.outputScale ?? 1));
+  // Even sizes: the encoder's 4:2:0 planes want them.
+  compositor.resize(
+    scale === 1 ? frame.displayWidth : Math.max(2, Math.round((frame.displayWidth * scale) / 2) * 2),
+    scale === 1 ? frame.displayHeight : Math.max(2, Math.round((frame.displayHeight * scale) / 2) * 2),
+  );
   compositor.uploadFrame(frame);
   if (!hasOwnMatte) requestMatte(frame);
   compositor.render({ mode: settings.mode, blurRadius: settings.blurRadius, target: settings.target });
@@ -359,9 +464,24 @@ function renderFrame(frame: VideoFrame, hasOwnMatte = false): VideoFrame | null 
     post({ type: 'ready' });
   }
   if (!ready) compositor.blank();
-  if (settings.measureGpuSync) compositor.gl.finish();
+  if (settings.measureGpuSync) {
+    compositor.gl.finish();
+  } else {
+    const probeAt = performance.now();
+    if (probeAt - lastGpuProbeAt >= GPU_PROBE_MS) {
+      lastGpuProbeAt = probeAt;
+      compositor.gl.finish();
+      const waited = performance.now() - probeAt;
+      stats.gpuProbes += 1;
+      stats.gpuWaitMsTotal += waited;
+      stats.gpuWaitMsMax = Math.max(stats.gpuWaitMsMax, waited);
+    }
+  }
 
+  const createFrom = performance.now();
   const out = new VideoFrame(canvas, { timestamp: frame.timestamp });
+  stats.frameCreateMsTotal += performance.now() - createFrom;
+  probeReadback(out);
   const ms = performance.now() - t0;
   stats.frames += 1;
   stats.compositeMsTotal += ms;
@@ -482,7 +602,11 @@ async function pump(source: ReadableStreamDefaultReader<VideoFrame>) {
 
     // matteSync: only frames with their own matte go out (see the header).
     const holding =
-      (settings.matteSync || photo) && compositor.hasMatteHistory && !!segmenterPort && !segmenterStuck();
+      (settings.matteSync || photo) &&
+      !settings.segmentPaused &&
+      compositor.hasMatteHistory &&
+      !!segmenterPort &&
+      !segmenterStuck();
     if (!holding && held.length) releaseHeld(() => true, null);
     if (holding) {
       if (requestMatte(frame)) {
@@ -500,9 +624,11 @@ async function pump(source: ReadableStreamDefaultReader<VideoFrame>) {
 
     // Latest-matte path (also the start, before the first matte, and a stuck segmenter).
     // Ask for a fresh matte before judging this frame: a dropped frame must still get one going.
-    requestMatte(frame);
-    if (settings.matteSync && compositor.hasMatteHistory) stats.forcedOut += 1;
-    if (dropIfStale(frame)) continue;
+    if (!settings.segmentPaused) {
+      requestMatte(frame);
+      if (settings.matteSync && compositor.hasMatteHistory) stats.forcedOut += 1;
+      if (dropIfStale(frame)) continue;
+    }
     const out = renderSafely(frame, false);
     if (out) {
       const waitFrom = performance.now();
@@ -565,6 +691,12 @@ function init(request: Extract<CompositorRequest, { type: 'init' }>) {
   }
   statsSince = performance.now();
   statsTimer = setInterval(sendStats, STATS_INTERVAL_MS);
+  lastLagTick = performance.now();
+  lagTimer = setInterval(() => {
+    const now = performance.now();
+    stats.timerLagMaxMs = Math.max(stats.timerLagMaxMs, now - lastLagTick - LAG_TICK_MS);
+    lastLagTick = now;
+  }, LAG_TICK_MS);
   if (outputTrack) {
     // MediaStreamTrack is transferable in browsers with this API; TypeScript doesn't know yet.
     self.postMessage({ type: 'started', track: outputTrack } satisfies CompositorResponse, {
@@ -577,6 +709,7 @@ async function stop() {
   stopped = true;
   dropHeld();
   if (statsTimer !== undefined) clearInterval(statsTimer);
+  if (lagTimer !== undefined) clearInterval(lagTimer);
   segmenterPort?.close();
   await reader?.cancel().catch(() => {});
   reader = undefined;

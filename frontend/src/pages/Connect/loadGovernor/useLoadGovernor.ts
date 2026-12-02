@@ -18,6 +18,7 @@ import { diagEvent, diagState } from '../../../lib/connectDiagnostics';
 import { recordTelemetry, startTelemetry, stopTelemetry } from '../../../lib/connectTelemetry';
 import { VIDEO_CAPTURE_CONSTRAINTS } from '../../../components/Connect/captureConstraints';
 import type { BackgroundEffectState } from '../useBackgroundEffect';
+import { OutputExperiment } from './outputExperiment';
 import {
   initialGovernorState,
   stepGovernor,
@@ -174,6 +175,17 @@ function createSignalTotals() {
     bgOutputWaitMs: 0,
     bgInputWaitMs: 0,
     bgWriteMs: 0,
+    bgGpuProbes: 0,
+    bgGpuWaitMs: 0,
+    bgGpuWaitMax: 0,
+    bgSegGpuProbes: 0,
+    bgSegGpuWaitMs: 0,
+    bgSegGpuWaitMax: 0,
+    bgFrameCreateMs: 0,
+    bgReadbackProbes: 0,
+    bgReadbackMs: 0,
+    bgReadbackMax: 0,
+    bgWorkerLagMax: 0,
   };
 }
 
@@ -536,6 +548,19 @@ export function useLoadGovernor({
           totals.bgWriteMs += signal.input.writeMs;
           if (signal.input.frames > 0) totals.bgInputMaxGapMs = Math.max(totals.bgInputMaxGapMs ?? 0, signal.input.maxGapMs);
         }
+        if (signal.gpu) {
+          totals.bgGpuProbes += signal.gpu.probes;
+          totals.bgGpuWaitMs += signal.gpu.waitMsTotal;
+          totals.bgGpuWaitMax = Math.max(totals.bgGpuWaitMax, signal.gpu.waitMsMax);
+          totals.bgSegGpuProbes += signal.gpu.segProbes;
+          totals.bgSegGpuWaitMs += signal.gpu.segWaitMsTotal;
+          totals.bgSegGpuWaitMax = Math.max(totals.bgSegGpuWaitMax, signal.gpu.segWaitMsMax);
+          totals.bgFrameCreateMs += signal.gpu.frameCreateMsTotal;
+          totals.bgReadbackProbes += signal.gpu.readbackProbes ?? 0;
+          totals.bgReadbackMs += signal.gpu.readbackMsTotal ?? 0;
+          totals.bgReadbackMax = Math.max(totals.bgReadbackMax, signal.gpu.readbackMsMax ?? 0);
+          totals.bgWorkerLagMax = Math.max(totals.bgWorkerLagMax, signal.gpu.timerLagMaxMs ?? 0);
+        }
       }
     });
 
@@ -595,6 +620,26 @@ export function useLoadGovernor({
     } catch {
       probeWorker = undefined;
     }
+
+    // The GPU twin of the probe above (lib/gpuProbe.worker): is the GPU as a whole contended?
+    let gpuProbe = { n: 0, sum: 0, max: 0 };
+    let gpuProbeWorker: Worker | undefined;
+    try {
+      gpuProbeWorker = new Worker(new URL('../../../lib/gpuProbe.worker.ts', import.meta.url), { type: 'module' });
+      gpuProbeWorker.onmessage = (event: MessageEvent<{ gpuMs?: number }>) => {
+        if (typeof event.data.gpuMs !== 'number') return;
+        gpuProbe.n += 1;
+        gpuProbe.sum += event.data.gpuMs;
+        gpuProbe.max = Math.max(gpuProbe.max, event.data.gpuMs);
+      };
+    } catch {
+      gpuProbeWorker = undefined;
+    }
+
+    // The output experiment (outputExperiment.ts) and the processor it was started on: a rebuilt
+    // effect starts without the experiment's setting, so a change of processor ends it.
+    const experiment = new OutputExperiment();
+    let experimentProcessor: unknown = null;
 
     // Frame pacing of the page itself while it's on screen: when the machine (CPU or GPU) is
     // saturated, frames stop arriving every vsync. rAF doesn't run in hidden tabs, so this only
@@ -964,6 +1009,10 @@ export function useLoadGovernor({
           // The background processor keeps reporting (0 frames) while the camera is off; judging
           // that as "background can't keep up" pinned the receive step at r3 for whole calls.
           bgActive: t.bgReports > 0 && localParticipant.isCameraEnabled,
+          photo: stateRef.current.photo || undefined,
+          bgExperiment: experiment.running || undefined,
+          gpuProbe: gpuProbe.n ? { msAvg: gpuProbe.sum / gpuProbe.n, msMax: gpuProbe.max } : undefined,
+          videoTiles: measureVideoTiles(),
           cpuPressure: cpuPressureWorst,
           cpuProbe: probe.n
             ? { workMsAvg: probe.workSum / probe.n, workMsMax: probe.workMax, lateMsMax: probe.lateMax }
@@ -987,6 +1036,19 @@ export function useLoadGovernor({
           bgFps: t.bgSeconds > 0 ? t.bgFrames / t.bgSeconds : undefined,
           bgExpectedFps: t.bgExpectedFps || undefined,
           bgCostMs: t.bgFrames > 0 ? t.bgCostMs / t.bgFrames : undefined,
+          bgGpu:
+            localParticipant.isCameraEnabled && (t.bgGpuProbes > 0 || t.bgSegGpuProbes > 0)
+              ? {
+                  compositeWaitMs: t.bgGpuProbes ? t.bgGpuWaitMs / t.bgGpuProbes : undefined,
+                  compositeWaitMaxMs: t.bgGpuProbes ? t.bgGpuWaitMax : undefined,
+                  segmenterWaitMs: t.bgSegGpuProbes ? t.bgSegGpuWaitMs / t.bgSegGpuProbes : undefined,
+                  segmenterWaitMaxMs: t.bgSegGpuProbes ? t.bgSegGpuWaitMax : undefined,
+                  frameCreateMs: t.bgFrames > 0 ? t.bgFrameCreateMs / t.bgFrames : undefined,
+                  readbackMs: t.bgReadbackProbes ? t.bgReadbackMs / t.bgReadbackProbes : undefined,
+                  readbackMaxMs: t.bgReadbackProbes ? t.bgReadbackMax : undefined,
+                  workerLagMs: t.bgWorkerLagMax,
+                }
+              : undefined,
           bgBusy:
             t.bgThreadSeconds > 0
               ? Math.max(t.bgThreadComposite, t.bgThreadSegmenter) / (t.bgThreadSeconds * 1000)
@@ -1027,6 +1089,7 @@ export function useLoadGovernor({
         switchedThisWindow = false;
         cpuPressureWorst = cpuPressureNow; // the observer only reports changes
         probe = { n: 0, workSum: 0, workMax: 0, lateMax: 0 };
+        gpuProbe = { n: 0, sum: 0, max: 0 };
         rafFrames = 0;
         rafMaxGap = 0;
 
@@ -1096,6 +1159,8 @@ export function useLoadGovernor({
         // it [loss%, jitter ms, kbps].
         recordTelemetry('sample', {
           ...compactSample(sample, step, peerIndex),
+          // Output experiment phase this sample was measured in (outputExperiment.ts).
+          xp: experiment.phaseLabel,
           ah: readAudioPipelineHealth(),
           ra: audio?.recv.length ? audio.recv.map((a) => [peerIndex(a.identity), a.source, ...a.v]) : undefined,
           ma: audio?.mic,
@@ -1106,6 +1171,22 @@ export function useLoadGovernor({
           recordTelemetry('action', { action: step.action, applied, reasons: step.verdict.reasons, fast });
           diagEvent('load-governor', { action: step.action, applied, reasons: step.verdict.reasons, fast });
           if (applied) await applyAction(step.action);
+        }
+        // The output experiment: one change at a time while this machine shows the hand-over symptom.
+        if (mode === 'active') {
+          const processor = cameraTrack()?.getProcessor() ?? null;
+          const canRun = processor !== null && (!experiment.running || processor === experimentProcessor);
+          const wasRunning = experiment.running;
+          const xs = experiment.step(sample, now, !!step.action, canRun);
+          if (!wasRunning && experiment.running) experimentProcessor = processor;
+          if (xs.apply !== undefined) {
+            const ok = bg.setOutputExperiment(xs.apply);
+            if (!ok && experiment.running) experiment.reset();
+          }
+          if (xs.event) {
+            recordTelemetry(xs.event.type, xs.event.data);
+            diagEvent('output-experiment', xs.event.data);
+          }
         }
         // Debug: walk the share's fallback steps on a timer, whatever the load (see the header).
         if (forceShare && shareCodec) {
@@ -1142,6 +1223,8 @@ export function useLoadGovernor({
       longTaskObserver?.disconnect();
       pressureObserver?.disconnect();
       probeWorker?.terminate();
+      gpuProbeWorker?.terminate();
+      if (experiment.reset()) backgroundRef.current.setOutputExperiment(null);
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', onVisibility);
       unsubscribe();
@@ -1154,6 +1237,26 @@ export function useLoadGovernor({
   }, [mode, roomId, room, localParticipant, applyAction, applyPhoto, applyCameraLevel, syncCameraProfile, showPanel, forcedRecv, cameraTrack]);
 
   return { mode, showPanel, lastStep, forcedRecv, networkUnstable };
+}
+
+/**
+ * Videos drawn on the page right now: how many, and their total size in device pixels (millions).
+ * The page's own GPU work (compositing every tile every frame) grows with it. Cheap: a query and
+ * a few layout reads every 2s.
+ */
+function measureVideoTiles(): { count: number; megapixels: number } | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const dpr = window.devicePixelRatio || 1;
+  let count = 0;
+  let pixels = 0;
+  for (const video of Array.from(document.querySelectorAll('video'))) {
+    if (!video.srcObject && !video.src) continue;
+    const rect = video.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) continue;
+    count += 1;
+    pixels += rect.width * rect.height * dpr * dpr;
+  }
+  return { count, megapixels: Math.round(pixels / 10_000) / 100 };
 }
 
 /** One telemetry line per sample: short keys, rounded numbers (it's every 2s for the whole call). */
@@ -1215,7 +1318,8 @@ function compactSample(s: LoadSample, step: GovernorStep, peerIndex: (identity: 
       ? s.recv.perStream.map((p) => [peerIndex(p.identity), p.source === 'camera' ? 'c' : 's', r0(p.fps), p.freezes, r0(p.freezeMs), p.height])
       : undefined,
     bgf: r1(s.bgFps),
-    bge: s.bgExpectedFps === undefined ? undefined : Math.round(s.bgExpectedFps),
+    // r1, not rounded: photo mode expects 1 or 0.25 fps.
+    bge: r1(s.bgExpectedFps),
     bgc: r1(s.bgCostMs),
     // Worker pipeline: the busier worker thread's share of the window, % (what bg-cost judges there).
     bgb: s.bgBusy === undefined ? undefined : Math.round(s.bgBusy * 100),
@@ -1249,6 +1353,26 @@ function compactSample(s: LoadSample, step: GovernorStep, peerIndex: (identity: 
     cow: r0(s.cameraIn?.outputWaitMsPerSec),
     // ...of which: waited for the next camera frame (camera-limited) / inside writing to the output track (sender-limited), ms/s.
     ciw: r0(s.cameraIn?.inputWaitMsPerSec),
+    // GPU (sampled gl.finish ~1/s): waited after compositing avg/max, after the segmenter's mask
+    // avg/max, ms; making each output VideoFrame from the canvas, ms avg.
+    gcw: r1(s.bgGpu?.compositeWaitMs),
+    gcx: r1(s.bgGpu?.compositeWaitMaxMs),
+    gsw: r1(s.bgGpu?.segmenterWaitMs),
+    gsx: r1(s.bgGpu?.segmenterWaitMaxMs),
+    gvf: r1(s.bgGpu?.frameCreateMs),
+    // Read-back of an output frame to CPU memory (sampled ~1/s) avg/max ms; compositor worker's
+    // timer lateness ms; the independent GPU probe avg/max ms (lib/gpuProbe.worker).
+    rbk: r1(s.bgGpu?.readbackMs),
+    rbx: r0(s.bgGpu?.readbackMaxMs),
+    wlg: r0(s.bgGpu?.workerLagMs),
+    gpa: r1(s.gpuProbe?.msAvg),
+    gpx: r1(s.gpuProbe?.msMax),
+    // Videos on the page: count, device megapixels.
+    vt: s.videoTiles?.count || undefined,
+    vmp: s.videoTiles?.megapixels || undefined,
+    // The governor didn't judge the background's numbers (output experiment running).
+    bx: s.bgExperiment ? 1 : undefined,
+    ph: s.photo ? 1 : undefined,
     cwr: r0(s.cameraIn?.writeMsPerSec),
     csf: r1(s.cameraSend?.sourceFps),
     cf: r1(s.cameraSend?.fps),

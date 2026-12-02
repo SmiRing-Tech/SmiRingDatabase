@@ -575,6 +575,20 @@ export class WorkerBackgroundProcessor implements TrackProcessor<Track.Kind.Vide
     });
   }
 
+  /**
+   * Cause-finding experiment (CompositorSettings.outputScale / segmentPaused): applied in place,
+   * not remembered — a rebuilt processor starts without it. Pass `{}` to end it. Worker pipeline
+   * only; returns false on the fallback.
+   */
+  setExperiment(experiment: { outputScale?: number; segmentPaused?: boolean }): boolean {
+    if (this.fallback) return false;
+    this.postToCompositor({
+      type: 'settings',
+      settings: { outputScale: experiment.outputScale ?? 1, segmentPaused: experiment.segmentPaused ?? false },
+    });
+    return true;
+  }
+
   /** True when setFrameMode does anything (the worker pipeline is running, not the fallback). */
   get supportsFrameMode() {
     return !this.fallback;
@@ -710,6 +724,19 @@ export class WorkerBackgroundProcessor implements TrackProcessor<Track.Kind.Vide
         outputWaitMs: stats.outputWaitMs ?? 0,
         inputWaitMs: stats.inputWaitMs ?? 0,
         writeMs: stats.writeMs ?? 0,
+      },
+      gpu: {
+        probes: stats.gpuProbes ?? 0,
+        waitMsTotal: stats.gpuWaitMsTotal ?? 0,
+        waitMsMax: stats.gpuWaitMsMax ?? 0,
+        segProbes: stats.segGpuProbes ?? 0,
+        segWaitMsTotal: stats.segGpuWaitMsTotal ?? 0,
+        segWaitMsMax: stats.segGpuWaitMsMax ?? 0,
+        frameCreateMsTotal: stats.frameCreateMsTotal ?? 0,
+        readbackProbes: stats.readbackProbes ?? 0,
+        readbackMsTotal: stats.readbackMsTotal ?? 0,
+        readbackMsMax: stats.readbackMsMax ?? 0,
+        timerLagMaxMs: stats.timerLagMaxMs ?? 0,
       },
     });
     if (inVisibilitySwitchGrace()) {
@@ -902,6 +929,17 @@ function emptyTotals(): Omit<CompositorStats, 'intervalMs'> {
     outputWaitMs: 0,
     inputWaitMs: 0,
     writeMs: 0,
+    gpuProbes: 0,
+    gpuWaitMsTotal: 0,
+    gpuWaitMsMax: 0,
+    segGpuProbes: 0,
+    segGpuWaitMsTotal: 0,
+    segGpuWaitMsMax: 0,
+    frameCreateMsTotal: 0,
+    readbackProbes: 0,
+    readbackMsTotal: 0,
+    readbackMsMax: 0,
+    timerLagMaxMs: 0,
   };
 }
 
@@ -928,4 +966,15 @@ function addTotals(into: Omit<CompositorStats, 'intervalMs'>, stats: CompositorS
   into.outputWaitMs += stats.outputWaitMs ?? 0;
   into.inputWaitMs += stats.inputWaitMs ?? 0;
   into.writeMs += stats.writeMs ?? 0;
+  into.gpuProbes += stats.gpuProbes ?? 0;
+  into.gpuWaitMsTotal += stats.gpuWaitMsTotal ?? 0;
+  into.gpuWaitMsMax = Math.max(into.gpuWaitMsMax, stats.gpuWaitMsMax ?? 0);
+  into.segGpuProbes += stats.segGpuProbes ?? 0;
+  into.segGpuWaitMsTotal += stats.segGpuWaitMsTotal ?? 0;
+  into.segGpuWaitMsMax = Math.max(into.segGpuWaitMsMax, stats.segGpuWaitMsMax ?? 0);
+  into.frameCreateMsTotal += stats.frameCreateMsTotal ?? 0;
+  into.readbackProbes += stats.readbackProbes ?? 0;
+  into.readbackMsTotal += stats.readbackMsTotal ?? 0;
+  into.readbackMsMax = Math.max(into.readbackMsMax, stats.readbackMsMax ?? 0);
+  into.timerLagMaxMs = Math.max(into.timerLagMaxMs, stats.timerLagMaxMs ?? 0);
 }

@@ -121,6 +121,37 @@ export interface LoadSample {
   longTaskMsPerSec: number;
   /** The background effect is running on a live camera (it keeps reporting while the camera is off). */
   bgActive: boolean;
+  /**
+   * Photo mode was in effect during the window. The background's frame rate isn't judged then:
+   * a still goes out on the first camera frame after the interval (and after its own matte), so
+   * at a 1s interval the output is ~0.5-0.9 stills/s measured over a 2s window — read as "half the
+   * expected rate", which kept a machine overloaded and stuck at photo mode for 27 minutes on
+   * 2026-11-27 (230 of its 231 overloaded samples), flipping between 1s and 4s stills.
+   */
+  photo?: boolean;
+  /** Sampled GPU waits and output frame creation (worker pipeline; CompositorStats). Telemetry only. */
+  bgGpu?: {
+    compositeWaitMs?: number;
+    compositeWaitMaxMs?: number;
+    segmenterWaitMs?: number;
+    segmenterWaitMaxMs?: number;
+    frameCreateMs?: number;
+    /** Sampled GPU->CPU read-back of an output frame, avg / worst ms. */
+    readbackMs?: number;
+    readbackMaxMs?: number;
+    /** The compositor worker's own 100ms timer, worst lateness ms. */
+    workerLagMs?: number;
+  };
+  /** The independent GPU probe (lib/gpuProbe.worker): fixed draw to completion, avg / worst ms. Telemetry only. */
+  gpuProbe?: { msAvg: number; msMax: number };
+  /** Videos on screen: how many, and their total drawn size in device pixels (millions). Telemetry only. */
+  videoTiles?: { count: number; megapixels: number };
+  /**
+   * The output experiment (outputExperiment.ts) is changing the background's settings during this
+   * window: its frame rate and cost aren't judged (the experiment moves them), and nothing steps
+   * up meanwhile.
+   */
+  bgExperiment?: boolean;
   /** Whole-machine CPU pressure, worst in the window: 0 nominal .. 3 critical (Chromium only). Telemetry only. */
   cpuPressure?: number;
   /**
@@ -410,7 +441,7 @@ export interface Verdict {
  * mostly idle.
  */
 export function hasHeadroom(sample: LoadSample, verdict: Verdict, T: GovernorThresholds = GOVERNOR_THRESHOLDS): boolean {
-  if (verdict.pressure !== 'calm' || !sample.visible || sample.visibilityChanged) return false;
+  if (verdict.pressure !== 'calm' || !sample.visible || sample.visibilityChanged || sample.bgExperiment) return false;
   if ((sample.cpuPressure ?? 0) > 0) return false;
   if (sample.mainLagMaxMs >= T.headroomMainLagMs) return false;
   if ((sample.encoderCpuFraction ?? 0) >= T.headroomEncoderCpu) return false;
@@ -420,7 +451,7 @@ export function hasHeadroom(sample: LoadSample, verdict: Verdict, T: GovernorThr
     if (sample.bgBusy !== undefined ? sample.bgBusy >= T.headroomBgBusy : (sample.bgCostMs ?? 0) >= T.headroomBgCostMs) {
       return false;
     }
-    if (sample.bgFps !== undefined && sample.bgExpectedFps && sample.bgFps / sample.bgExpectedFps < T.headroomBgFpsRatio) {
+    if (!sample.photo && sample.bgFps !== undefined && sample.bgExpectedFps && sample.bgFps / sample.bgExpectedFps < T.headroomBgFpsRatio) {
       return false;
     }
   }
@@ -457,12 +488,16 @@ export function classify(sample: LoadSample, T: GovernorThresholds = GOVERNOR_TH
   if (steady && sample.longTaskMsPerSec >= T.longTaskOverloadMsPerSec) reasons.push('long-tasks');
   if (steady && (sample.mainLagMaxMs >= T.mainLagCalmMs || sample.longTaskMsPerSec >= T.longTaskCalmMsPerSec)) calm = false;
 
-  if (visible && sample.bgActive && sample.bgFps !== undefined && sample.bgExpectedFps) {
+  if (sample.bgExperiment) calm = false;
+  // Not in photo mode: see LoadSample.photo. Nor during the output experiment (LoadSample.bgExperiment).
+  if (visible && sample.bgActive && !sample.photo && !sample.bgExperiment && sample.bgFps !== undefined && sample.bgExpectedFps) {
     const ratio = sample.bgFps / sample.bgExpectedFps;
     if (ratio < T.bgFpsRatioOverload) reasons.push('bg-fps');
     if (ratio < T.bgFpsRatioCalm) calm = false;
   }
-  if (visible && sample.bgActive && sample.bgBusy !== undefined) {
+  if (sample.bgExperiment) {
+    // not judged; see above
+  } else if (visible && sample.bgActive && sample.bgBusy !== undefined) {
     if (sample.bgBusy >= T.bgBusyOverload) reasons.push('bg-cost');
     if (sample.bgBusy >= T.bgBusyCalm) calm = false;
   } else if (visible && sample.bgActive && sample.bgCostMs !== undefined) {

@@ -19,6 +19,8 @@ import { r2, BUCKET_NAME } from '../lib/r2';
  * カメラのコマ数(2026-11-21から): 設定=トラックに設定したコマ数 / 入力=カメラから読めたコマ数(背景ONのときだけ) / 送信側へ=送信に渡ったコマ数(media-source) / 送信=送った一番大きい層のコマ数。
  * 入力の間隔=カメラのタイムスタンプの最大の空き。出力待ち=読み込みが出力の詰まりで止まっていた時間(長いと、カメラではなくこちらがコマを取りこぼした可能性)。
  * 読み込みの待ち(2026-11-24から): ciw=カメラの次のコマを待った時間 / cwr=出力トラックへの書き込みにかかった時間(ms/秒)。cow(出力待ち)の中身を切り分ける。
+ * GPU(2026-12-01から、1秒に1回 gl.finish で測定): gcw/gcx=合成の後にGPUを待った時間 平均/最大(ms) / gsw/gsx=切り抜きワーカーでマスクを描いた後 / gvf=合成結果から送るコマ(VideoFrame)を作る時間(ms/コマ)。書き込み(cwr)が遅いときにこれが大きければGPUが原因、小さければGPUより後(Chromeの中)。ph=写真モード中(この間は背景のコマ数を判定しない)。
+ * 原因の切り分け(2026-12-01から): rbk/rbx=出力のコマをCPU側に読み戻す時間(1秒に1回) 平均/最大ms / wlg=背景ワーカーのタイマー遅れ最大ms / gpa/gpx=通話と無関係な固定のGPU描画の時間(GPU全体の混み具合) / vt/vmp=画面に映っている映像の数と合計Mピクセル / xp=出力の実験の段階(half=半分の大きさ・gap=戻した直後・noseg=切り抜き停止) / bx=実験中のため背景の数値を判定しなかった。output-experiment イベント=実験の結果(段階ごとの平均)。room=connect-check の記録は /dev/connect-check の結果(check-phase / check-verdict)。CPUプローブ(cpa/cpx)は 2026-12-01 から時間で区切る方式(それ以前はほぼ0で使えない)。
  * カメラの圧縮(2026-11-24から): cem=1コマの圧縮時間(一番大きい層) / cel=全レイヤーの圧縮時間の合計(ms/秒) / ccpu=CPUで制限された割合。send-encoder イベント=使われた圧縮器(ソフトウェアかハードウェアか)。
  * 回線の不安定表示(2026-11-21から、networkWarning.ts): nb=そのサンプルの回線が悪い(マイクの損失10%以上か往復1秒以上) / nw=「インターネット接続が不安定です」を表示中。
  * 「重い」理由(reasons)は governorPolicy.ts の classify() が付けたもの。
@@ -118,7 +120,9 @@ function summarize(s: Awaited<ReturnType<typeof loadSession>>) {
   const raf = { n: 0, fps: 0, stalls100: 0, maxGap: 0 };
   const bgg = { n: 0, over200: 0, max: 0 };
   // Camera frame rates along the way (camera on): set / read from the camera / fed to the sender / sent.
-  const camFps = { n: 0, ccf: 0, ccfN: 0, cin: 0, cinN: 0, csf: 0, csfN: 0, cf: 0, cfN: 0, gapMax: 0, waitMax: 0, inWait: 0, write: 0, waitN: 0, enc: 0, encLoad: 0, encN: 0, cpuLim: 0 };
+  const camFps = { n: 0, ccf: 0, ccfN: 0, cin: 0, cinN: 0, csf: 0, csfN: 0, cf: 0, cfN: 0, gapMax: 0, waitMax: 0, inWait: 0, write: 0, waitN: 0, enc: 0, encLoad: 0, encN: 0, cpuLim: 0, gcw: 0, gcwN: 0, gcx: 0, gsw: 0, gswN: 0, gsx: 0, gvf: 0, gvfN: 0, rbk: 0, rbkN: 0, rbx: 0, wlg: 0 };
+  // Independent GPU probe and the videos on the page (2026-12-01).
+  const gpuProbe = { n: 0, sum: 0, max: 0, tiles: 0, tilesMax: 0, mp: 0, mpMax: 0, tn: 0 };
   const netWarn = { bad: 0, shown: 0 };
   // Per received video, by sender: [peer#, c|s, fps, freezes, frozen ms, height].
   const peerNames = new Map<number, string>();
@@ -175,6 +179,18 @@ function summarize(s: Awaited<ReturnType<typeof loadSession>>) {
     if (typeof e.cpu === 'number' && cpu[e.cpu] !== undefined) cpu[e.cpu] += 1;
     if (typeof e.cpa === 'number') probe.push(e.cpa);
     probeLateMax = Math.max(probeLateMax, e.cpl ?? 0);
+    if (typeof e.gpa === 'number' && e.vis !== 0) {
+      gpuProbe.n += 1;
+      gpuProbe.sum += e.gpa;
+      gpuProbe.max = Math.max(gpuProbe.max, e.gpx ?? e.gpa);
+    }
+    if (typeof e.vt === 'number' && e.vis !== 0) {
+      gpuProbe.tn += 1;
+      gpuProbe.tiles += e.vt;
+      gpuProbe.tilesMax = Math.max(gpuProbe.tilesMax, e.vt);
+      gpuProbe.mp += e.vmp ?? 0;
+      gpuProbe.mpMax = Math.max(gpuProbe.mpMax, e.vmp ?? 0);
+    }
     if (e.nb) netWarn.bad += 1;
     if (e.nw) netWarn.shown += 1;
     if (e.cam === 1) {
@@ -191,6 +207,28 @@ function summarize(s: Awaited<ReturnType<typeof loadSession>>) {
         camFps.waitN += 1;
         camFps.inWait += e.ciw ?? 0;
         camFps.write += e.cwr ?? 0;
+      }
+      if (typeof e.gcw === 'number') {
+        camFps.gcw += e.gcw;
+        camFps.gcwN += 1;
+        camFps.gcx = Math.max(camFps.gcx, e.gcx ?? 0);
+      }
+      if (typeof e.gsw === 'number') {
+        camFps.gsw += e.gsw;
+        camFps.gswN += 1;
+        camFps.gsx = Math.max(camFps.gsx, e.gsx ?? 0);
+      }
+      if (typeof e.gvf === 'number') {
+        camFps.gvf += e.gvf;
+      }
+      if (typeof e.rbk === 'number') {
+        camFps.rbk += e.rbk;
+        camFps.rbkN += 1;
+        camFps.rbx = Math.max(camFps.rbx, e.rbx ?? 0);
+      }
+      if (typeof e.wlg === 'number') {
+        camFps.wlg = Math.max(camFps.wlg, e.wlg);
+        camFps.gvfN += 1;
       }
       if (typeof e.cel === 'number') {
         camFps.encN += 1;
@@ -340,6 +378,12 @@ function summarize(s: Awaited<ReturnType<typeof loadSession>>) {
         `  　読み込みの待ち(平均ms/秒): カメラのコマ待ち ${(camFps.inWait / camFps.waitN).toFixed(0)} | 出力への書き込み ${(camFps.write / camFps.waitN).toFixed(0)}（カメラ待ちが大きい=カメラが律速、書き込みが大きい=送信側が律速）`,
       );
     }
+    if (camFps.gcwN || camFps.gswN) {
+      const a = (sum: number, n: number) => (n ? (sum / n).toFixed(1) : '-');
+      console.log(
+        `  　GPUの待ち(1秒に1回測定): 合成の後 平均${a(camFps.gcw, camFps.gcwN)}ms 最大${Math.round(camFps.gcx)}ms | 切り抜きの後 平均${a(camFps.gsw, camFps.gswN)}ms 最大${Math.round(camFps.gsx)}ms | 送るコマを作る ${a(camFps.gvf, camFps.gvfN)}ms/コマ | 読み戻し 平均${a(camFps.rbk, camFps.rbkN)}ms 最大${Math.round(camFps.rbx)}ms | 背景ワーカーのタイマー遅れ 最大${Math.round(camFps.wlg)}ms`,
+      );
+    }
     if (camFps.encN) {
       console.log(
         `  　カメラの圧縮: 1コマ ${(camFps.enc / camFps.encN).toFixed(1)}ms | 全レイヤー合計 ${(camFps.encLoad / camFps.encN).toFixed(0)}ms/秒(1000=コア1つ全部) | CPUで制限された割合 ${((camFps.cpuLim / camFps.encN) * 100).toFixed(0)}%`,
@@ -362,6 +406,13 @@ function summarize(s: Awaited<ReturnType<typeof loadSession>>) {
       }dB | 話している区間 ${nz.sp}件: 声(処理前) ${nz.sp ? (nz.inSp / nz.sp).toFixed(0) : '-'}dBFS・声とノイズの差 ${nz.sp ? (nz.snr / nz.sp).toFixed(0) : '-'}dB・声から削った量 ${
         nz.speechCutN ? (nz.speechCut / nz.speechCutN).toFixed(0) : '-'
       }dB`,
+    );
+  }
+  if (gpuProbe.n || gpuProbe.tn) {
+    console.log(
+      `  GPUプローブ(通話と無関係な固定の描画、表示中): 平均${gpuProbe.n ? (gpuProbe.sum / gpuProbe.n).toFixed(2) : '-'}ms 最大${gpuProbe.max.toFixed(1)}ms | 画面の映像 平均${
+        gpuProbe.tn ? (gpuProbe.tiles / gpuProbe.tn).toFixed(1) : '-'
+      }個(最大${gpuProbe.tilesMax}) ${gpuProbe.tn ? (gpuProbe.mp / gpuProbe.tn).toFixed(1) : '-'}Mピクセル(最大${gpuProbe.mpMax.toFixed(1)})`,
     );
   }
   if (micOut.n) {
@@ -416,7 +467,18 @@ function summarize(s: Awaited<ReturnType<typeof loadSession>>) {
   // The governor's actions and the call's own state changes/events, in time order.
   for (const e of s.entries) {
     const at = s.startedAt ? `${((e.t - s.startedAt) / 60_000).toFixed(1)}分` : '?';
-    if (e.type === 'send-encoder') {
+    if (e.type === 'output-experiment') {
+      const f = (p: any) =>
+        p ? `受け渡し${p.writePerFrame ?? '-'}ms/コマ 読んだ${p.inFps ?? '-'}fps 送信へ${p.fedFps ?? '-'}fps GPU待ち${p.gpuComposite ?? '-'}/${p.gpuSegment ?? '-'}ms 読み戻し${p.readback ?? '-'}ms GPUプローブ${p.gpuProbe ?? '-'}ms` : '-';
+      console.log(`  ◆ ${at} 出力の実験${e.aborted ? `（中断: ${e.aborted}）` : ''}`);
+      console.log(`      ふだん: ${f(e.base)}`);
+      console.log(`      半分の大きさ: ${f(e.half)}`);
+      console.log(`      切り抜き停止: ${f(e.noseg)}`);
+    } else if (e.type === 'check-phase') {
+      console.log(`  ◇ /dev/connect-check ${e.name}: ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['t', 'type', 'name'].includes(k))))}`);
+    } else if (e.type === 'check-verdict') {
+      console.log(`  ◇ 判定: ${(e.lines ?? []).join(' / ')}`);
+    } else if (e.type === 'send-encoder') {
       console.log(`    ${at} 送信の圧縮器(${e.source}): ${e.implementation}${e.powerEfficient === undefined ? '' : e.powerEfficient ? ' (省電力=ハードウェア)' : ' (ソフトウェア)'}`);
     } else if (e.type === 'network-warning') {
       console.log(`  ⚠ ${at} 接続が不安定の表示 ${e.shown ? 'ON' : 'OFF'} (マイク損失 ${e.micLossPct ?? '-'}% 往復 ${e.rttMs !== undefined ? Math.round(e.rttMs) : '-'}ms)`);

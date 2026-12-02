@@ -62,6 +62,21 @@ export type LoadSignal =
       /** Worker pipeline: frames read from the camera, the longest gap between their capture
        *  timestamps (ms), and the time reading waited on the output (ms). See CompositorStats. */
       input?: { frames: number; maxGapMs: number; outputWaitMs: number; inputWaitMs: number; writeMs: number };
+      /** Worker pipeline: sampled gl.finish() waits after compositing / after the segmenter drew a
+       *  mask (count, total, max ms) and the time making output VideoFrames (ms). See CompositorStats. */
+      gpu?: {
+        probes: number;
+        waitMsTotal: number;
+        waitMsMax: number;
+        segProbes: number;
+        segWaitMsTotal: number;
+        segWaitMsMax: number;
+        frameCreateMsTotal: number;
+        readbackProbes: number;
+        readbackMsTotal: number;
+        readbackMsMax: number;
+        timerLagMaxMs: number;
+      };
     };
 
 type Listener = (signal: LoadSignal) => void;
