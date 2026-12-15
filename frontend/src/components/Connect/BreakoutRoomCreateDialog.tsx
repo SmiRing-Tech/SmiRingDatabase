@@ -5,6 +5,7 @@ import { useRoomContext } from '@livekit/components-react';
 import { CustomDropdown, type DropdownOption } from '../ui/CustomDropdown';
 import type { MiniRoom, MiniRoomParticipant, UseMiniRoomsResult } from '../../hooks/useMiniRooms';
 import { useAuth } from '../../context/AuthContext';
+import { useT } from '../../lib/locale';
 
 interface BreakoutRoomDraft {
   id: string;
@@ -69,9 +70,10 @@ function DialogContent({
   onCreatingEnd,
   onSessionCreated,
 }: Omit<BreakoutRoomCreateDialogProps, 'isOpen'>) {
+  const t = useT();
   const room = useRoomContext();
   const { user } = useAuth();
-  const [rooms, setRooms] = useState<BreakoutRoomDraft[]>(() => [makeDraft('ルーム1'), makeDraft('ルーム2')]);
+  const [rooms, setRooms] = useState<BreakoutRoomDraft[]>(() => [makeDraft(t('ルーム1', 'Room 1')), makeDraft(t('ルーム2', 'Room 2'))]);
   const [allowSelfAssign, setAllowSelfAssign] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ function DialogContent({
   const [draftAssignments, setDraftAssignments] = useState<Record<string, string>>({});
   const listRef = useRef<HTMLDivElement>(null);
 
-  const [submittingStep, setSubmittingStep] = useState<string>('作成中...');
+  const [submittingStep, setSubmittingStep] = useState<string>(t('作成中...', 'Creating...'));
 
   const toggleRoom = (id: string) => {
     setExpandedRooms((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -120,10 +122,10 @@ function DialogContent({
   // 移動先の選択肢（メインルーム ＋ 各ドラフトルーム）
   const destinationOptions: DropdownOption[] = useMemo(() => {
     return [
-      { label: 'メインルーム', value: 'main' },
-      ...rooms.map((r) => ({ label: r.name || 'ルーム', value: r.id })),
+      { label: t('メインルーム', 'Main room'), value: 'main' },
+      ...rooms.map((r) => ({ label: r.name || t('ルーム', 'Room'), value: r.id })),
     ];
-  }, [rooms]);
+  }, [rooms, t]);
 
   // ルームごとに割り当てられた参加者を振り分け
   const participantsByRoom = useMemo(() => {
@@ -152,7 +154,7 @@ function DialogContent({
   };
 
   const addRoom = () => {
-    setRooms((prev) => [...prev, makeDraft(`ルーム${prev.length + 1}`)]);
+    setRooms((prev) => [...prev, makeDraft(t(`ルーム${prev.length + 1}`, `Room ${prev.length + 1}`))]);
   };
 
   // ルーム追加時にリスト下部へスクロール
@@ -178,7 +180,7 @@ function DialogContent({
   const handleCreate = async () => {
     setError(null);
     setSubmitting(true);
-    setSubmittingStep('ルームを作成中...');
+    setSubmittingStep(t('ルームを作成中...', 'Creating rooms...'));
     onCreatingStart?.();
     try {
       const createdRooms = await onCreate(
@@ -218,13 +220,13 @@ function DialogContent({
 
         // 1. 先に他参加者の移動リクエストを送信・待機
         if (otherPromises.length > 0) {
-          setSubmittingStep('参加者を割り振り中...');
+          setSubmittingStep(t('参加者を割り振り中...', 'Assigning people...'));
           await Promise.all(otherPromises);
         }
 
         // 2. ホスト自身がミニルームに割り当てられている場合は自身を移動
         if (selfTargetRoomId) {
-          setSubmittingStep('ミニルームへ移動中...');
+          setSubmittingStep(t('ミニルームへ移動中...', 'Moving to your mini room...'));
           console.log('[BreakoutRoomCreateDialog] moving self to created room:', selfTargetRoomId);
           await miniRooms.moveSelf(selfTargetRoomId);
         }
@@ -233,7 +235,7 @@ function DialogContent({
       onSessionCreated?.();
     } catch (e) {
       console.error('[BreakoutRoomCreateDialog] creation failed:', e);
-      setError(e instanceof Error ? e.message : '作成に失敗しました');
+      setError(e instanceof Error ? e.message : t('作成に失敗しました', 'Failed to create the rooms'));
     } finally {
       setSubmitting(false);
       onCreatingEnd?.();
@@ -259,7 +261,7 @@ function DialogContent({
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
-          title="閉じる"
+          title={t('閉じる', 'Close')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -271,18 +273,18 @@ function DialogContent({
               <DoorOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-black tracking-tight text-gray-100 truncate">ミニルームを作成</h3>
-              <p className="text-[11px] text-gray-400 leading-relaxed truncate">作成するルームを入力してください</p>
+              <h3 className="text-base font-black tracking-tight text-gray-100 truncate">{t('ミニルームを作成', 'Create mini rooms')}</h3>
+              <p className="text-[11px] text-gray-400 leading-relaxed truncate">{t('作成するルームを入力してください', 'Enter the rooms to create')}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={addRoom}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 hover:text-sky-300 text-xs font-bold transition-all shrink-0 active:scale-95 shadow-sm"
-            title="ルームを追加"
+            title={t('ルームを追加', 'Add a room')}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>ルーム追加</span>
+            <span>{t('ルーム追加', 'Add room')}</span>
           </button>
         </div>
 
@@ -302,7 +304,7 @@ function DialogContent({
                     toggleRoom('main');
                   }}
                   className="p-1 -m-1 rounded-lg text-gray-400 hover:text-white transition-colors shrink-0"
-                  title={expandedRooms['main'] ? '閉じる' : '参加者を表示'}
+                  title={expandedRooms['main'] ? t('閉じる', 'Collapse') : t('参加者を表示', 'Show people')}
                 >
                   <ChevronRight
                     className={`w-4 h-4 transition-transform duration-200 ${
@@ -310,7 +312,7 @@ function DialogContent({
                     }`}
                   />
                 </button>
-                <span className="text-sm font-bold text-gray-100">メインルーム</span>
+                <span className="text-sm font-bold text-gray-100">{t('メインルーム', 'Main room')}</span>
                 <span
                   className={`text-xs font-bold shrink-0 ${
                     mainParticipants.length > 0 ? 'text-sky-400' : 'text-gray-100'
@@ -320,14 +322,14 @@ function DialogContent({
                 </span>
               </div>
               <span className="text-[10px] font-semibold text-gray-400 px-2 py-0.5 rounded-full bg-gray-700/50">
-                メイン
+                {t('メイン', 'Main')}
               </span>
             </div>
 
             {expandedRooms['main'] && (
               <div className="px-3 pb-2.5 pt-1 border-t border-gray-700/40 bg-gray-900/40">
                 {mainParticipants.length === 0 ? (
-                  <p className="text-[11px] text-gray-500 py-1 pl-6">参加者はいません</p>
+                  <p className="text-[11px] text-gray-500 py-1 pl-6">{t('参加者はいません', 'No one here')}</p>
                 ) : (
                   <div className="space-y-1.5 pl-2 pt-1">
                     {mainParticipants.map((p) => (
@@ -356,7 +358,7 @@ function DialogContent({
                                 type="button"
                                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700/60 hover:bg-gray-700 text-gray-300 hover:text-white text-[11px] font-medium transition-colors shrink-0"
                               >
-                                <span>ルーム移動</span>
+                                <span>{t('ルーム移動', 'Move')}</span>
                                 <ChevronDown className={`w-3 h-3 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                               </button>
                             )}
@@ -383,7 +385,7 @@ function DialogContent({
                     type="button"
                     onClick={() => toggleRoom(room.id)}
                     className="p-1 -m-1 rounded-lg text-gray-400 hover:text-white transition-colors shrink-0"
-                    title={expandedRooms[room.id] ? '閉じる' : '参加者を表示'}
+                    title={expandedRooms[room.id] ? t('閉じる', 'Collapse') : t('参加者を表示', 'Show people')}
                   >
                     <ChevronRight
                       className={`w-4 h-4 transition-transform duration-200 ${
@@ -395,7 +397,7 @@ function DialogContent({
                     type="text"
                     value={room.name}
                     onChange={(e) => updateRoomName(room.id, e.target.value)}
-                    placeholder={`ルーム${idx + 1}`}
+                    placeholder={t(`ルーム${idx + 1}`, `Room ${idx + 1}`)}
                     className="flex-1 min-w-0 bg-transparent text-sm font-bold text-gray-100 placeholder-gray-500 focus:outline-none"
                   />
                   <span
@@ -409,7 +411,7 @@ function DialogContent({
                     onClick={() => removeRoom(room.id)}
                     disabled={rooms.length <= 1}
                     className="p-1.5 rounded-lg text-gray-500 hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0"
-                    title="ルームを削除"
+                    title={t('ルームを削除', 'Delete room')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -418,7 +420,7 @@ function DialogContent({
                 {expandedRooms[room.id] && (
                   <div className="px-3 pb-2.5 pt-1 border-t border-gray-700/40 bg-gray-900/40">
                     {roomParticipants.length === 0 ? (
-                      <p className="text-[11px] text-gray-500 py-1 pl-6">参加者はいません</p>
+                      <p className="text-[11px] text-gray-500 py-1 pl-6">{t('参加者はいません', 'No one here')}</p>
                     ) : (
                       <div className="space-y-1.5 pl-2 pt-1">
                         {roomParticipants.map((p) => (
@@ -447,7 +449,7 @@ function DialogContent({
                                     type="button"
                                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700/60 hover:bg-gray-700 text-gray-300 hover:text-white text-[11px] font-medium transition-colors shrink-0"
                                   >
-                                    <span>ルーム移動</span>
+                                    <span>{t('ルーム移動', 'Move')}</span>
                                     <ChevronDown className={`w-3 h-3 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                                   </button>
                                 )}
@@ -471,7 +473,7 @@ function DialogContent({
             className="flex items-center justify-between gap-3 px-1 cursor-pointer select-none py-1 group"
           >
             <span className="text-xs text-gray-300 group-hover:text-gray-200 transition-colors leading-relaxed">
-              ルーム作成後、参加者が自分で入るルームを選べるようにする
+              {t('ルーム作成後、参加者が自分で入るルームを選べるようにする', 'After creating, let people choose which room to join')}
             </span>
             <button
               type="button"
@@ -503,7 +505,7 @@ function DialogContent({
               disabled={submitting}
               className="flex-1 py-2.5 px-4 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white font-bold text-xs rounded-xl border border-gray-700 transition-all active:scale-95 disabled:opacity-50"
             >
-              キャンセル
+              {t('キャンセル', 'Cancel')}
             </button>
             <button
               type="button"
@@ -511,7 +513,7 @@ function DialogContent({
               disabled={!canCreate || submitting}
               className="flex-1 py-2.5 px-4 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:hover:bg-sky-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-sky-950/50 transition-all active:scale-95"
             >
-              {submitting ? submittingStep : '作成'}
+              {submitting ? submittingStep : t('作成', 'Create')}
             </button>
           </div>
         </div>

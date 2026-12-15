@@ -1,7 +1,11 @@
 import { startBackgroundQuality } from './loadGovernor/startLevel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LocalVideoTrack } from 'livekit-client';
-import { supportsMediapipeBackground, type SegmentationQuality } from '../../lib/video/MediapipeBackgroundProcessor';
+import {
+  prefetchSegmentationAssets,
+  supportsMediapipeBackground,
+  type SegmentationQuality,
+} from '../../lib/video/MediapipeBackgroundProcessor';
 import {
   canSwapQualityInPlace,
   createBackgroundProcessor,
@@ -47,6 +51,17 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
   const t = useT();
   const supported = useMemo(() => supportsMediapipeBackground(), []);
   const stored = useMemo(() => readStoredChoice(isGuest), [isGuest]);
+
+  // Start downloading the segmentation models and runtime as soon as this screen opens — before
+  // the camera permission prompt is answered, not after the track exists — so they're usually
+  // there by the time the effect is first applied. Matters most for invite-link guests, who skip
+  // the /connect lobby page (the only other place that prefetches) and default to blur. Same
+  // skips as that page: phones (light model, effect off) and anyone with the effect off.
+  // prefetchSegmentationAssets is idempotent, and a later load shares the in-flight download.
+  useEffect(() => {
+    if (!supported || isMobileDevice() || stored.mode === 'off') return;
+    prefetchSegmentationAssets();
+  }, [supported, stored.mode]);
 
   const [mode, setMode] = useState<BackgroundMode>(stored.mode);
   const [imageId, setImageId] = useState<string | undefined>(stored.imageId);

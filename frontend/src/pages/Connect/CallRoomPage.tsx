@@ -2219,9 +2219,9 @@ function ParticipantsMenuItem({
 function MiniRoomButton({ onClick }: { onClick: () => void }) {
   const t = useT();
   return (
-    <button onClick={onClick} title={t('ミニルーム', 'Breakout rooms')} className={controlButtonClass(false)}>
+    <button onClick={onClick} title={t('ミニルーム', 'Mini rooms')} className={controlButtonClass(false)}>
       <DoorOpen className="w-5 h-5" />
-      <ControlButtonLabel>{t('ミニルーム', 'Breakout rooms')}</ControlButtonLabel>
+      <ControlButtonLabel>{t('ミニルーム', 'Mini rooms')}</ControlButtonLabel>
     </button>
   );
 }
@@ -2235,7 +2235,7 @@ function MiniRoomMenuItem({ onClick }: { onClick: () => void }) {
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <DoorOpen className="w-4 h-4 text-sky-400" />
-      <span>{t('ミニルーム', 'Breakout rooms')}</span>
+      <span>{t('ミニルーム', 'Mini rooms')}</span>
     </button>
   );
 }
@@ -3577,7 +3577,7 @@ function CallRoomInner({
               main-room invite code, this just supplements it while inside a mini room. */}
           {!miniRooms.isInMainRoom && (
             <span className="flex items-center gap-1 px-2 py-0.5 bg-sky-500/15 border border-sky-500/30 rounded-md text-xs font-bold text-sky-300 shrink-0">
-              {t('現在', 'Current')}: {miniRooms.rooms.find((r) => r.id === miniRooms.currentRoomId)?.name ?? t('ミニルーム', 'Breakout room')}
+              {t('現在', 'Current')}: {miniRooms.rooms.find((r) => r.id === miniRooms.currentRoomId)?.name ?? t('ミニルーム', 'Mini room')}
             </span>
           )}
         </div>

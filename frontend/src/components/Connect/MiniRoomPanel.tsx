@@ -4,6 +4,7 @@ import { X, DoorOpen, Plus, LogOut, ChevronRight, ChevronDown, Pencil, Check, Lo
 import BreakoutRoomCreateDialog from './BreakoutRoomCreateDialog';
 import { CustomDropdown, type DropdownOption } from '../ui/CustomDropdown';
 import type { UseMiniRoomsResult } from '../../hooks/useMiniRooms';
+import { useT } from '../../lib/locale';
 
 function getErrorMessage(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -26,6 +27,7 @@ interface MiniRoomPanelProps {
  *    allow_self_assign flag)
  */
 export default function MiniRoomPanel({ isOpen, onClose, isHost, mainRoomId, miniRooms }: MiniRoomPanelProps) {
+  const t = useT();
   const [isCreating, setIsCreating] = useState(false);
 
   // Host roster polling only runs while this panel is actually open.
@@ -83,7 +85,7 @@ export default function MiniRoomPanel({ isOpen, onClose, isHost, mainRoomId, min
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
-          title="閉じる"
+          title={t('閉じる', 'Close')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -100,9 +102,9 @@ export default function MiniRoomPanel({ isOpen, onClose, isHost, mainRoomId, min
                 <DoorOpen className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-black tracking-tight text-gray-100">ミニルーム</h3>
+                <h3 className="text-base font-black tracking-tight text-gray-100">{t('ミニルーム', 'Mini rooms')}</h3>
                 <p className="text-[11px] text-gray-400 leading-relaxed">
-                  参加するルームを選んでください
+                  {t('参加するルームを選んでください', 'Choose a room to join')}
                 </p>
               </div>
             </div>
@@ -124,6 +126,7 @@ function HostManagementView({
   mainRoomId: string;
   miniRooms: UseMiniRoomsResult;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [closingSession, setClosingSession] = useState(false);
   const [updatingSettings, setUpdatingSettings] = useState(false);
@@ -176,10 +179,10 @@ function HostManagementView({
 
   const destinationOptions: DropdownOption[] = useMemo(() => {
     return [
-      { label: 'メインルーム', value: mainRoomId },
+      { label: t('メインルーム', 'Main room'), value: mainRoomId },
       ...miniRooms.rooms.map((r) => ({ label: r.name, value: r.id })),
     ];
-  }, [mainRoomId, miniRooms.rooms]);
+  }, [mainRoomId, miniRooms.rooms, t]);
 
   // 既存のルーム名の中から最大番号を探し、被りを避けて +1 で自動採番
   const handleAddRoom = async () => {
@@ -199,9 +202,9 @@ function HostManagementView({
         }
       }
       const nextNum = maxNum > 0 ? maxNum + 1 : miniRooms.rooms.length + 1;
-      await miniRooms.createRooms([`ルーム${nextNum}`], miniRooms.allowSelfAssign);
+      await miniRooms.createRooms([t(`ルーム${nextNum}`, `Room ${nextNum}`)], miniRooms.allowSelfAssign);
     } catch (e) {
-      setError(getErrorMessage(e, 'ルームの追加に失敗しました'));
+      setError(getErrorMessage(e, t('ルームの追加に失敗しました', 'Failed to add the room')));
     } finally {
       setAdding(false);
     }
@@ -211,7 +214,7 @@ function HostManagementView({
   const handleSaveRoomName = async (miniRoomId: string) => {
     const trimmed = editingRoomName.trim();
     if (!trimmed) {
-      setError('ルーム名を入力してください');
+      setError(t('ルーム名を入力してください', 'Please enter a room name'));
       return;
     }
     setError(null);
@@ -219,7 +222,7 @@ function HostManagementView({
       await miniRooms.updateRoomName(miniRoomId, trimmed);
       setEditingRoomId(null);
     } catch (e) {
-      setError(getErrorMessage(e, 'ルーム名の変更に失敗しました'));
+      setError(getErrorMessage(e, t('ルーム名の変更に失敗しました', 'Failed to rename the room')));
     }
   };
 
@@ -230,7 +233,7 @@ function HostManagementView({
     try {
       await miniRooms.updateAllowSelfAssign(!miniRooms.allowSelfAssign);
     } catch (e) {
-      setError(getErrorMessage(e, '設定の更新に失敗しました'));
+      setError(getErrorMessage(e, t('設定の更新に失敗しました', 'Failed to update the setting')));
     } finally {
       setUpdatingSettings(false);
     }
@@ -243,7 +246,7 @@ function HostManagementView({
     try {
       await miniRooms.closeSession();
     } catch (e) {
-      setError(getErrorMessage(e, 'セッションの終了に失敗しました'));
+      setError(getErrorMessage(e, t('セッションの終了に失敗しました', 'Failed to end the session')));
     } finally {
       setClosingSession(false);
     }
@@ -260,9 +263,9 @@ function HostManagementView({
             <DoorOpen className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-black tracking-tight text-gray-100 truncate">ミニルーム</h3>
+            <h3 className="text-base font-black tracking-tight text-gray-100 truncate">{t('ミニルーム', 'Mini rooms')}</h3>
             <p className="text-[11px] text-gray-400 leading-relaxed truncate">
-              ルームの管理と参加者の移動ができます
+              {t('ルームの管理と参加者の移動ができます', 'Manage rooms and move people between them')}
             </p>
           </div>
         </div>
@@ -271,10 +274,10 @@ function HostManagementView({
           onClick={handleAddRoom}
           disabled={adding}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 hover:text-sky-300 text-xs font-bold transition-all shrink-0 active:scale-95 shadow-sm disabled:opacity-40"
-          title="ルームを追加"
+          title={t('ルームを追加', 'Add a room')}
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>{adding ? '追加中...' : 'ルーム追加'}</span>
+          <span>{adding ? t('追加中...', 'Adding...') : t('ルーム追加', 'Add room')}</span>
         </button>
       </div>
 
@@ -297,7 +300,7 @@ function HostManagementView({
                       toggleRoom('main', isMainExpanded);
                     }}
                     className="p-1 -m-1 rounded-lg text-gray-400 hover:text-white transition-colors shrink-0"
-                    title={isMainExpanded ? '閉じる' : '参加者を表示'}
+                    title={isMainExpanded ? t('閉じる', 'Collapse') : t('参加者を表示', 'Show people')}
                   >
                     <ChevronRight
                       className={`w-4 h-4 transition-transform duration-200 ${
@@ -305,7 +308,7 @@ function HostManagementView({
                       }`}
                     />
                   </button>
-                  <span className="text-sm font-bold text-gray-100">メインルーム</span>
+                  <span className="text-sm font-bold text-gray-100">{t('メインルーム', 'Main room')}</span>
                   <span
                     className={`text-xs font-bold shrink-0 ${
                       mainRoomParticipants.length > 0 ? 'text-sky-400' : 'text-gray-100'
@@ -315,14 +318,14 @@ function HostManagementView({
                   </span>
                 </div>
                 <span className="text-[10px] font-semibold text-gray-400 px-2 py-0.5 rounded-full bg-gray-700/50">
-                  メイン
+                  {t('メイン', 'Main')}
                 </span>
               </div>
 
               {isMainExpanded && (
             <div className="px-3 pb-2.5 pt-1 border-t border-gray-700/40 bg-gray-900/40">
               {mainRoomParticipants.length === 0 ? (
-                <p className="text-[11px] text-gray-500 py-1 pl-6">参加者はいません</p>
+                <p className="text-[11px] text-gray-500 py-1 pl-6">{t('参加者はいません', 'No one here')}</p>
               ) : (
                 <div className="space-y-1.5 pl-2 pt-1">
                   {mainRoomParticipants.map((p) => (
@@ -338,7 +341,7 @@ function HostManagementView({
                         <span className="font-medium text-xs text-gray-200 truncate">{p.name}</span>
                         {p.pendingRoomId && p.pendingRoomId !== p.currentRoomId && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0 whitespace-nowrap">
-                            {p.pendingRoomName || 'ミニルーム'}に案内中
+                            {t(`${p.pendingRoomName || 'ミニルーム'}に案内中`, `Moving to ${p.pendingRoomName || 'mini room'}`)}
                           </span>
                         )}
                       </div>
@@ -349,7 +352,7 @@ function HostManagementView({
                           onChange={(newRoomId) => {
                             miniRooms
                               .moveOther(p.identity, newRoomId)
-                              .catch((err) => setError(getErrorMessage(err, '移動に失敗しました')));
+                              .catch((err) => setError(getErrorMessage(err, t('移動に失敗しました', 'Failed to move'))));
                           }}
                           minMenuWidth={140}
                           fontSize="text-xs"
@@ -358,7 +361,7 @@ function HostManagementView({
                               type="button"
                               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700/60 hover:bg-gray-700 text-gray-300 hover:text-white text-[11px] font-medium transition-colors shrink-0"
                             >
-                              <span>ルーム移動</span>
+                              <span>{t('ルーム移動', 'Move')}</span>
                               <ChevronDown className={`w-3 h-3 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                             </button>
                           )}
@@ -396,7 +399,7 @@ function HostManagementView({
                       toggleRoom(room.id, isExpanded);
                     }}
                     className="p-1 -m-1 rounded-lg text-gray-400 hover:text-white transition-colors shrink-0"
-                    title={isExpanded ? '閉じる' : '参加者を表示'}
+                    title={isExpanded ? t('閉じる', 'Collapse') : t('参加者を表示', 'Show people')}
                   >
                     <ChevronRight
                       className={`w-4 h-4 transition-transform duration-200 ${
@@ -422,7 +425,7 @@ function HostManagementView({
                         type="button"
                         onClick={() => handleSaveRoomName(room.id)}
                         className="p-1 rounded-md text-sky-400 hover:text-white hover:bg-sky-500/20 transition-colors"
-                        title="保存"
+                        title={t('保存', 'Save')}
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
@@ -430,7 +433,7 @@ function HostManagementView({
                         type="button"
                         onClick={() => setEditingRoomId(null)}
                         className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-gray-700/60 transition-colors"
-                        title="キャンセル"
+                        title={t('キャンセル', 'Cancel')}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -446,7 +449,7 @@ function HostManagementView({
                           setEditingRoomName(room.name);
                         }}
                         className="p-1 -m-1 rounded-md text-gray-400 hover:text-gray-200 hover:bg-gray-700/60 transition-colors"
-                        title="ルーム名を変更"
+                        title={t('ルーム名を変更', 'Rename room')}
                       >
                         <Pencil className="w-3 h-3" />
                       </button>
@@ -465,18 +468,18 @@ function HostManagementView({
                     e.stopPropagation();
                     miniRooms
                       .closeMiniRoom(room.id)
-                      .catch((err) => setError(getErrorMessage(err, 'ルームの終了に失敗しました')));
+                      .catch((err) => setError(getErrorMessage(err, t('ルームの終了に失敗しました', 'Failed to end the room'))));
                   }}
                   className="text-[10px] font-bold text-gray-400 hover:text-rose-400 transition-colors px-2 py-1 rounded-lg hover:bg-rose-500/10 shrink-0"
                 >
-                  終了
+                  {t('終了', 'End')}
                 </button>
               </div>
 
               {isExpanded && (
                 <div className="px-3 pb-2.5 pt-1 border-t border-gray-700/40 bg-gray-900/40">
                   {roomParticipants.length === 0 && pendingParticipants.length === 0 ? (
-                    <p className="text-[11px] text-gray-500 py-1 pl-6">参加者はいません</p>
+                    <p className="text-[11px] text-gray-500 py-1 pl-6">{t('参加者はいません', 'No one here')}</p>
                   ) : (
                     <div className="space-y-1.5 pl-2 pt-1">
                       {/* 通常在室している参加者 */}
@@ -499,7 +502,7 @@ function HostManagementView({
                               onChange={(newRoomId) => {
                                 miniRooms
                                   .moveOther(p.identity, newRoomId)
-                                  .catch((err) => setError(getErrorMessage(err, '移動に失敗しました')));
+                                  .catch((err) => setError(getErrorMessage(err, t('移動に失敗しました', 'Failed to move'))));
                               }}
                               minMenuWidth={140}
                               fontSize="text-xs"
@@ -508,7 +511,7 @@ function HostManagementView({
                                   type="button"
                                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700/60 hover:bg-gray-700 text-gray-300 hover:text-white text-[11px] font-medium transition-colors shrink-0"
                                 >
-                                  <span>ルーム移動</span>
+                                  <span>{t('ルーム移動', 'Move')}</span>
                                   <ChevronDown className={`w-3 h-3 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                                 </button>
                               )}
@@ -533,12 +536,12 @@ function HostManagementView({
                             )}
                             <span className="font-medium text-xs text-gray-300 truncate">{p.name}</span>
                             <span className="text-[10px] font-medium text-gray-400 shrink-0">
-                              （移動待ち）
+                              {t('（移動待ち）', '(waiting to move)')}
                             </span>
                           </div>
                           <div className="shrink-0">
                             <span className="inline-block px-2 py-0.5 text-[10px] text-gray-400 bg-gray-800/80 rounded-md border border-gray-700/60">
-                              案内中
+                              {t('案内中', 'Invited')}
                             </span>
                           </div>
                         </div>
@@ -560,7 +563,7 @@ function HostManagementView({
           className="flex items-center justify-between gap-3 px-1 cursor-pointer select-none py-1 group"
         >
           <span className="text-xs text-gray-300 group-hover:text-gray-200 transition-colors leading-relaxed">
-            参加者が自分で入るルームを選べるようにする
+            {t('参加者が自分で入るルームを選べるようにする', 'Let people choose which room to join')}
           </span>
           <button
             type="button"
@@ -595,10 +598,10 @@ function HostManagementView({
           {closingSession ? (
             <>
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>セッションを終了中...</span>
+              <span>{t('セッションを終了中...', 'Ending session...')}</span>
             </>
           ) : (
-            <span>セッションを終了（全員をメインルームに戻す）</span>
+            <span>{t('セッションを終了（全員をメインルームに戻す）', 'End session (everyone returns to the Main room)')}</span>
           )}
         </button>
       </div>
@@ -615,6 +618,7 @@ function ParticipantPickerView({
   miniRooms: UseMiniRoomsResult;
   onDone: () => void;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -625,7 +629,7 @@ function ParticipantPickerView({
       await miniRooms.moveSelf(destinationRoomId);
       onDone();
     } catch (e) {
-      setError(getErrorMessage(e, '移動に失敗しました'));
+      setError(getErrorMessage(e, t('移動に失敗しました', 'Failed to move')));
     } finally {
       setBusy(false);
     }
@@ -636,7 +640,7 @@ function ParticipantPickerView({
   return (
     <div className="space-y-3">
       {miniRooms.rooms.length === 0 ? (
-        <p className="text-xs text-gray-400 leading-relaxed">現在ミニルームは開始されていません。</p>
+        <p className="text-xs text-gray-400 leading-relaxed">{t('現在ミニルームは開始されていません。', 'Mini rooms haven\'t started yet.')}</p>
       ) : miniRooms.allowSelfAssign ? (
         <div className="space-y-2">
           {miniRooms.rooms.map((room) => (
@@ -646,9 +650,9 @@ function ParticipantPickerView({
               disabled={busy || miniRooms.currentRoomId === room.id}
               className="w-full flex items-center justify-between px-4 py-3 bg-gray-800/60 hover:bg-gray-800 border border-gray-700/60 rounded-xl text-sm font-bold text-gray-100 disabled:opacity-40 transition-colors"
             >
-              <span>{room.name}へ参加</span>
+              <span>{t(`${room.name}へ参加`, `Join ${room.name}`)}</span>
               {miniRooms.currentRoomId === room.id && (
-                <span className="text-[10px] font-bold text-sky-400">現在ここ</span>
+                <span className="text-[10px] font-bold text-sky-400">{t('現在ここ', 'You are here')}</span>
               )}
             </button>
           ))}
@@ -656,7 +660,7 @@ function ParticipantPickerView({
       ) : miniRooms.assignedRoom ? (
         <div className="space-y-2">
           <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-300 leading-relaxed">
-            ホストから「{miniRooms.assignedRoom.name}」にアサインされています。
+            {t(`ホストから「${miniRooms.assignedRoom.name}」にアサインされています。`, `The host assigned you to "${miniRooms.assignedRoom.name}".`)}
           </div>
           <button
             type="button"
@@ -667,17 +671,17 @@ function ParticipantPickerView({
             disabled={busy || miniRooms.currentRoomId === miniRooms.assignedRoom.id}
             className="w-full flex items-center justify-between px-4 py-3 bg-sky-900/30 hover:bg-sky-900/50 border border-sky-500/40 rounded-xl text-sm font-bold text-sky-100 disabled:opacity-40 transition-colors"
           >
-            <span>{miniRooms.assignedRoom.name}へ参加</span>
+            <span>{t(`${miniRooms.assignedRoom.name}へ参加`, `Join ${miniRooms.assignedRoom.name}`)}</span>
             {miniRooms.currentRoomId === miniRooms.assignedRoom.id && (
-              <span className="text-[10px] font-bold text-sky-400">現在ここ</span>
+              <span className="text-[10px] font-bold text-sky-400">{t('現在ここ', 'You are here')}</span>
             )}
           </button>
         </div>
       ) : (
         <p className="text-xs text-gray-400 leading-relaxed">
           {miniRooms.isInMainRoom
-            ? 'ホストがルームを割り当てるまでお待ちください。'
-            : `現在「${currentRoomName ?? ''}」にいます。`}
+            ? t('ホストがルームを割り当てるまでお待ちください。', 'Please wait until the host assigns you to a room.')
+            : t(`現在「${currentRoomName ?? ''}」にいます。`, `You are in "${currentRoomName ?? ''}".`)}
         </p>
       )}
 
@@ -689,7 +693,7 @@ function ParticipantPickerView({
         className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-gray-700 text-gray-300 hover:text-white hover:border-gray-600 disabled:opacity-40 text-xs font-bold transition-colors"
       >
         <LogOut className="w-3.5 h-3.5" />
-        <span>メインルームに戻る</span>
+        <span>{t('メインルームに戻る', 'Back to the Main room')}</span>
       </button>
     </div>
   );
