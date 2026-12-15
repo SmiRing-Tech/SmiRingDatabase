@@ -6,6 +6,7 @@ import type { useConnectWaitlist } from '../../hooks/useConnectWaitlist';
 import type { UseMiniRoomsResult } from '../../hooks/useMiniRooms';
 import { CustomDropdown, type DropdownOption } from '../ui/CustomDropdown';
 import type { ProfileAccess } from './callLayout/ParticipantTileContent';
+import { useT } from '../../lib/locale';
 
 interface ParticipantsPanelProps {
   isHost: boolean;
@@ -28,8 +29,9 @@ interface ParticipantsPanelProps {
 /** Host badge shown after a host's name, in both the current-room and 別室 lists —
  *  same icon as ClaimHostModal's header. */
 function HostBadge() {
+  const t = useT();
   return (
-    <span title="ホスト" aria-label="ホスト" className="text-sky-400 shrink-0">
+    <span title={t('ホスト', 'Host')} aria-label={t('ホスト', 'Host')} className="text-sky-400 shrink-0">
       <ShieldCheck className="w-3.5 h-3.5" />
     </span>
   );
@@ -61,6 +63,7 @@ function ParticipantActionMenu({
   onTogglePin?: (id: string) => void;
   isPinned?: boolean;
 }) {
+  const t = useT();
   const canClaimHost = isSelf && !isHost && !!onRequestClaimHost;
   const canGrantHost = !isSelf && isHost && !hostUserIds.has(identity) && !!onRequestGrantHost;
   const canViewProfile = !isSelf && !!profileAccess && profileAccess !== 'none' && !!onOpenProfile && !identity.startsWith('guest_');
@@ -68,7 +71,7 @@ function ParticipantActionMenu({
 
   if (onTogglePin) {
     menuOptions.push({
-      label: isPinned ? 'ピン留めを解除' : 'ピン留めする',
+      label: isPinned ? t('ピン留めを解除', 'Unpin') : t('ピン留めする', 'Pin'),
       value: 'pin',
       icon: isPinned ? <PinOff className="w-4 h-4 text-sky-400" /> : <Pin className="w-4 h-4 text-gray-300" />,
     });
@@ -76,7 +79,7 @@ function ParticipantActionMenu({
 
   if (canClaimHost) {
     menuOptions.push({
-      label: 'ホストになる',
+      label: t('ホストになる', 'Become host'),
       value: 'claim-host',
       icon: <ShieldCheck className="w-4 h-4 text-sky-400" />,
     });
@@ -84,7 +87,7 @@ function ParticipantActionMenu({
 
   if (canGrantHost) {
     menuOptions.push({
-      label: '一時ホストにする',
+      label: t('一時ホストにする', 'Make temporary host'),
       value: 'grant-host',
       icon: <ShieldCheck className="w-4 h-4 text-sky-400" />,
     });
@@ -92,7 +95,7 @@ function ParticipantActionMenu({
 
   if (canViewProfile) {
     menuOptions.push({
-      label: 'プロフィールを見る',
+      label: t('プロフィールを見る', 'View profile'),
       value: 'view-profile',
       icon: <User className="w-4 h-4 text-sky-400" />,
     });
@@ -120,7 +123,7 @@ function ParticipantActionMenu({
         customTrigger={(isOpen) => (
           <button
             type="button"
-            aria-label="参加者操作メニュー"
+            aria-label={t('参加者操作メニュー', 'Participant actions')}
             className={`p-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white shadow-md shadow-sky-500/25 transition-all ${
               isOpen ? 'ring-2 ring-white/60' : 'opacity-80 hover:opacity-100'
             }`}
@@ -157,6 +160,7 @@ export default function ParticipantsPanel({
   onTogglePin,
   pinnedIds,
 }: ParticipantsPanelProps) {
+  const t = useT();
   const participants = useParticipants();
 
   // Only poll for the "別室" roster while this panel is actually open, and only bother
@@ -182,7 +186,7 @@ export default function ParticipantsPanel({
           </button>
         )}
         <Users className="w-4 h-4 text-sky-400 shrink-0" />
-        <h2 className="font-bold text-sm flex-1">参加者（{participants.length}）</h2>
+        <h2 className="font-bold text-sm flex-1">{t(`参加者（${participants.length}）`, `Participants (${participants.length})`)}</h2>
         {onBackToVideo && (
           <button
             onClick={onBackToVideo}
@@ -252,11 +256,11 @@ export default function ParticipantsPanel({
                   <span className="truncate">{info.name}</span>
                   {hostUserIds.has(p.identity) && <HostBadge />}
                   {isPinned && (
-                    <span title="ピン留め中" className="text-sky-400 shrink-0">
+                    <span title={t('ピン留め中', 'Pinned')} className="text-sky-400 shrink-0">
                       <Pin className="w-3 h-3 fill-current" />
                     </span>
                   )}
-                  {isSelf && <span className="text-gray-500 font-normal shrink-0"> （自分）</span>}
+                  {isSelf && <span className="text-gray-500 font-normal shrink-0"> {t('（自分）', '(You)')}</span>}
                 </span>
 
                 {/* Right-aligned '...' dropdown menu */}
@@ -282,7 +286,7 @@ export default function ParticipantsPanel({
           <div className="p-3 border-t border-gray-800/80 space-y-1">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-1 flex items-center gap-1.5">
               <DoorOpen className="w-3 h-3" />
-              <span>別室（{miniRooms.otherRoomParticipants.length}）</span>
+              <span>{t(`別室（${miniRooms.otherRoomParticipants.length}）`, `Other rooms (${miniRooms.otherRoomParticipants.length})`)}</span>
             </p>
             {miniRooms.otherRoomParticipants.map((p) => {
               const isSelf = p.identity === selfIdentity;
@@ -301,7 +305,7 @@ export default function ParticipantsPanel({
                   <span className="text-xs font-semibold truncate flex-1 flex items-center gap-1 text-gray-300 min-w-0">
                     <span className="truncate">{p.name}</span>
                     {hostUserIds.has(p.identity) && <HostBadge />}
-                    {isSelf && <span className="text-gray-500 font-normal shrink-0"> （自分）</span>}
+                    {isSelf && <span className="text-gray-500 font-normal shrink-0"> {t('（自分）', '(You)')}</span>}
                   </span>
 
                   {/* Right-aligned '...' dropdown menu for other-room participants */}

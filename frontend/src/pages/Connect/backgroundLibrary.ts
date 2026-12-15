@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../../lib/apiClient';
+import { useT } from '../../lib/locale';
 import {
   loadSegmentationModel,
   type SegmentationQuality,
@@ -18,13 +19,13 @@ export type BackgroundMode = 'off' | 'blur' | 'image';
 
 /** Bundled in frontend/public/backgrounds/ — no network round trip, no CORS. */
 export const PRESETS = [
-  { id: 'preset:smiring-brand', label: 'SmiRing', url: '/backgrounds/smiring-brand.png' },
-  { id: 'preset:cozy-shelf', label: '和室シェルフ', url: '/backgrounds/cozy-shelf.jpg' },
-  { id: 'preset:japanese-garden', label: '日本庭園', url: '/backgrounds/japanese-garden.jpg' },
-  { id: 'preset:sunroom', label: 'サンルーム', url: '/backgrounds/sunroom.jpg' },
-  { id: 'preset:beach', label: 'ビーチ', url: '/backgrounds/beach.jpg' },
-  { id: 'preset:skyline-lounge', label: 'スカイラウンジ', url: '/backgrounds/skyline-lounge.jpg' },
-  { id: 'preset:office-library', label: 'オフィスライブラリー', url: '/backgrounds/office-library.jpg' },
+  { id: 'preset:smiring-brand', label: 'SmiRing', labelEn: 'SmiRing', url: '/backgrounds/smiring-brand.png' },
+  { id: 'preset:cozy-shelf', label: '和室シェルフ', labelEn: 'Cozy shelf', url: '/backgrounds/cozy-shelf.jpg' },
+  { id: 'preset:japanese-garden', label: '日本庭園', labelEn: 'Japanese garden', url: '/backgrounds/japanese-garden.jpg' },
+  { id: 'preset:sunroom', label: 'サンルーム', labelEn: 'Sunroom', url: '/backgrounds/sunroom.jpg' },
+  { id: 'preset:beach', label: 'ビーチ', labelEn: 'Beach', url: '/backgrounds/beach.jpg' },
+  { id: 'preset:skyline-lounge', label: 'スカイラウンジ', labelEn: 'Skyline lounge', url: '/backgrounds/skyline-lounge.jpg' },
+  { id: 'preset:office-library', label: 'オフィスライブラリー', labelEn: 'Office library', url: '/backgrounds/office-library.jpg' },
 ];
 
 /**
@@ -202,9 +203,12 @@ export async function qualityWithinLoadDeadline(quality: SegmentationQuality): P
 /** Shown when qualityWithinLoadDeadline had to fall back. */
 export const HIGH_MODEL_FALLBACK_MESSAGE =
   '通信環境または端末の負荷により、背景エフェクトを標準画質に切り替えました。';
+export const HIGH_MODEL_FALLBACK_MESSAGE_EN =
+  'Background effect switched to standard quality because of your connection or device load.';
 
 /** Loads, uploads and deletes the user's saved backgrounds. */
 export function useBackgroundLibrary(enabled: boolean) {
+  const t = useT();
   const [uploads, setUploads] = useState<UploadedBackground[]>([]);
 
   // Every blob URL we mint, so none of them leak when this unmounts.
@@ -225,9 +229,9 @@ export function useBackgroundLibrary(enabled: boolean) {
   /** Pulls one background's bytes through the backend and wraps them in a blob URL. */
   const fetchAsObjectUrl = useCallback(async (id: string) => {
     const res = await apiClient.get(`/api/connect/backgrounds/${id}/image`);
-    if (!res.ok) throw new Error('背景画像を取得できませんでした');
+    if (!res.ok) throw new Error(t('背景画像を取得できませんでした', 'Could not load the background image'));
     return URL.createObjectURL(await res.blob());
-  }, []);
+  }, [t]);
 
   // Load the user's saved backgrounds once per mount.
   useEffect(() => {
@@ -274,7 +278,7 @@ export function useBackgroundLibrary(enabled: boolean) {
       form.append('file', file);
       const res = await apiClient.post('/api/connect/backgrounds', form);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'アップロードに失敗しました');
+      if (!res.ok) throw new Error(data.error || t('アップロードに失敗しました', 'Upload failed'));
 
       const row: { id: string; created_at: string } = data.background;
       const uploaded: UploadedBackground = {
@@ -284,14 +288,14 @@ export function useBackgroundLibrary(enabled: boolean) {
       setUploads((prev) => [uploaded, ...prev]);
       return uploaded;
     },
-    [fetchAsObjectUrl, trackObjectUrl],
+    [fetchAsObjectUrl, trackObjectUrl, t],
   );
 
   const deleteBackground = useCallback(async (id: string) => {
     const res = await apiClient.delete(`/api/connect/backgrounds/${id}`);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || '削除に失敗しました');
+      throw new Error(data.error || t('削除に失敗しました', 'Delete failed'));
     }
     setUploads((prev) => {
       const removed = prev.find((u) => u.id === id);
@@ -301,7 +305,7 @@ export function useBackgroundLibrary(enabled: boolean) {
       }
       return prev.filter((u) => u.id !== id);
     });
-  }, []);
+  }, [t]);
 
   return { uploads, imageUrlFor, uploadBackground, deleteBackground };
 }

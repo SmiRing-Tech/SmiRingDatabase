@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Copy, PartyPopper } from 'lucide-react';
+import { withLocale } from '../../lib/locale';
 
 interface ExternalMeetingLinkModalProps {
   roomTitle: string;
@@ -9,15 +10,15 @@ interface ExternalMeetingLinkModalProps {
 }
 
 export default function ExternalMeetingLinkModal({ roomTitle, inviteUrl, onClose }: ExternalMeetingLinkModalProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'ja' | 'en' | null>(null);
 
   if (typeof document === 'undefined') return null;
 
-  const handleCopy = async () => {
+  const handleCopy = async (locale: 'ja' | 'en') => {
     try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(withLocale(inviteUrl, locale));
+      setCopied(locale);
+      setTimeout(() => setCopied(null), 1500);
     } catch {
       /* ignore clipboard errors */
     }
@@ -50,13 +51,28 @@ export default function ExternalMeetingLinkModal({ roomTitle, inviteUrl, onClose
           「{roomTitle}」への招待URLです。DBアカウントを持たない方にもこのURLを共有できます。
         </p>
 
+        <p className="text-[11px] font-bold text-gray-500 mt-3 mb-1">日本語表示</p>
         <button
           type="button"
-          onClick={handleCopy}
+          onClick={() => handleCopy('ja')}
           className="w-full flex items-center gap-2 px-4 py-3 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl transition-colors text-left group"
         >
-          <span className="flex-1 text-xs font-mono text-gray-700 truncate">{inviteUrl}</span>
-          {copied ? (
+          <span className="flex-1 text-xs font-mono text-gray-700 truncate">{withLocale(inviteUrl, 'ja')}</span>
+          {copied === 'ja' ? (
+            <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+          ) : (
+            <Copy className="w-4 h-4 text-gray-400 group-hover:text-blue-600 shrink-0" />
+          )}
+        </button>
+
+        <p className="text-[11px] font-bold text-gray-500 mt-3 mb-1">英語表示（English）</p>
+        <button
+          type="button"
+          onClick={() => handleCopy('en')}
+          className="w-full flex items-center gap-2 px-4 py-3 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-xl transition-colors text-left group"
+        >
+          <span className="flex-1 text-xs font-mono text-gray-700 truncate">{withLocale(inviteUrl, 'en')}</span>
+          {copied === 'en' ? (
             <Check className="w-4 h-4 text-emerald-500 shrink-0" />
           ) : (
             <Copy className="w-4 h-4 text-gray-400 group-hover:text-blue-600 shrink-0" />

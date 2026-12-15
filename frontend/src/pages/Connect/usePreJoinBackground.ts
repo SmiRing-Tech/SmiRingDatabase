@@ -11,6 +11,7 @@ import {
   type BackgroundProcessor,
 } from '../../lib/video/backgroundProcessor';
 import { BlankFrameProcessor } from '../../lib/video/BlankFrameProcessor';
+import { useT } from '../../lib/locale';
 import {
   useBackgroundLibrary,
   readStoredChoice,
@@ -20,6 +21,7 @@ import {
   isMobileDevice,
   qualityWithinLoadDeadline,
   HIGH_MODEL_FALLBACK_MESSAGE,
+  HIGH_MODEL_FALLBACK_MESSAGE_EN,
   type BackgroundMode,
 } from './backgroundLibrary';
 import type { BackgroundEffectState } from './useBackgroundEffect';
@@ -42,6 +44,7 @@ function hookLog(msg: string, data?: Record<string, unknown>) {
  * reads on join — so this screen configures the call, it does not just preview it.
  */
 export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = false) {
+  const t = useT();
   const supported = useMemo(() => supportsMediapipeBackground(), []);
   const stored = useMemo(() => readStoredChoice(isGuest), [isGuest]);
 
@@ -86,9 +89,9 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
     autoDowngradedRef.current = true;
     console.warn('[PreJoin] background effect running slow, falling back to balanced quality');
     void setQualityRef.current?.('balanced').then((ok) => {
-      if (ok) setError('処理が重かったため、背景エフェクトを標準画質に切り替えました。');
+      if (ok) setError(t('処理が重かったため、背景エフェクトを標準画質に切り替えました。', 'Background effect switched to standard quality because processing was too heavy.'));
     });
-  }, []);
+  }, [t]);
 
   /** See useBackgroundEffect.ts's handlePerfUpgrade — same idea, pre-join track. */
   const handlePerfUpgrade = useCallback(() => {
@@ -96,9 +99,9 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
     autoUpgradedRef.current = true;
     console.info('[PreJoin] background effect has headroom, trying high quality');
     void setQualityRef.current?.('high').then((ok) => {
-      if (ok) setError('処理に余裕があるため、背景エフェクトを高精細画質に切り替えました。');
+      if (ok) setError(t('処理に余裕があるため、背景エフェクトを高精細画質に切り替えました。', 'Background effect switched to high quality because there is headroom.'));
     });
-  }, []);
+  }, [t]);
 
   /** See useBackgroundEffect.ts's handlePipelineFailure — same idea, pre-join track. */
   const handlePipelineFailure = useCallback(() => {
@@ -117,8 +120,8 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
     autoUpgradedRef.current = true;
     writeStoredChoice({ mode: fallbackMode, imageId: fallbackImageId, quality: 'balanced' });
     setQualityState('balanced');
-    setError(HIGH_MODEL_FALLBACK_MESSAGE);
-  }, []);
+    setError(t(HIGH_MODEL_FALLBACK_MESSAGE, HIGH_MODEL_FALLBACK_MESSAGE_EN));
+  }, [t]);
 
   /**
    * Brings the track in line with the requested effect. Reuses the running
@@ -148,7 +151,7 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
 
       const imageUrl = nextMode === 'image' ? imageUrlFor(nextImageId) : undefined;
       if (nextMode === 'image' && !imageUrl) {
-        throw new Error('選択した背景画像が見つかりませんでした。');
+        throw new Error(t('選択した背景画像が見つかりませんでした。', 'The selected background image could not be found.'));
       }
 
       // Get the 'high' model into memory (or give up on it) *before* touching whatever is
@@ -256,7 +259,7 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
       setIsReady(true);
       return effectiveQuality;
     },
-    [track, imageUrlFor, handlePerfDowngrade, handlePerfUpgrade, handleHighModelFallback, handlePipelineFailure],
+    [track, imageUrlFor, handlePerfDowngrade, handlePerfUpgrade, handleHighModelFallback, handlePipelineFailure, t],
   );
 
   const commit = useCallback(
@@ -275,12 +278,12 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
         await applyEffect(nextMode, nextImageId, quality);
       } catch (e) {
         console.error('[PreJoin] failed to apply background effect:', e);
-        setError(e instanceof Error ? e.message : 'エフェクトの適用に失敗しました');
+        setError(e instanceof Error ? e.message : t('エフェクトの適用に失敗しました', 'Could not apply the effect'));
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, imageId, mode, quality],
+    [applyEffect, imageId, mode, quality, t],
   );
 
   /**
@@ -304,13 +307,13 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
         return applied === nextQuality;
       } catch (e) {
         console.error('[PreJoin] failed to change segmentation quality:', e);
-        setError(e instanceof Error ? e.message : '画質の変更に失敗しました');
+        setError(e instanceof Error ? e.message : t('画質の変更に失敗しました', 'Could not change the quality'));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, mode, imageId],
+    [applyEffect, mode, imageId, t],
   );
 
   useEffect(() => {
@@ -390,12 +393,12 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
         writeStoredChoice({ mode: 'image', imageId: uploaded.id, quality: applied });
       } catch (e) {
         console.error('[PreJoin] background upload failed:', e);
-        setError(e instanceof Error ? e.message : 'アップロードに失敗しました');
+        setError(e instanceof Error ? e.message : t('アップロードに失敗しました', 'Upload failed'));
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, uploadBackground, quality],
+    [applyEffect, uploadBackground, quality, t],
   );
 
   const handleDelete = useCallback(
@@ -413,12 +416,12 @@ export function usePreJoinBackground(track: LocalVideoTrack | null, isGuest = fa
         }
       } catch (e) {
         console.error('[PreJoin] background delete failed:', e);
-        setError(e instanceof Error ? e.message : '削除に失敗しました');
+        setError(e instanceof Error ? e.message : t('削除に失敗しました', 'Delete failed'));
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, deleteBackground, imageId, quality],
+    [applyEffect, deleteBackground, imageId, quality, t],
   );
 
   const state: BackgroundEffectState = {

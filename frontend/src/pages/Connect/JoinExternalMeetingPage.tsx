@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Loader2, Video } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 import { GuestAuthScope } from '../../context/AuthContext';
 import CallRoomPage from './CallRoomPage';
+import { LOCALE_QUERY_PARAM, LocaleProvider, parseLocale, useT } from '../../lib/locale';
 
 interface InviteInfo {
   room_id: string;
@@ -20,6 +21,18 @@ interface InviteInfo {
  * of the Supabase one, so the call identity (guest_*) and the API identity always match.
  */
 export default function JoinExternalMeetingPage() {
+  // The language lives only in the URL (/j/:token?lang=en) — nothing is stored on the device.
+  const [searchParams] = useSearchParams();
+  const locale = parseLocale(searchParams.get(LOCALE_QUERY_PARAM));
+  return (
+    <LocaleProvider locale={locale}>
+      <JoinExternalMeeting />
+    </LocaleProvider>
+  );
+}
+
+function JoinExternalMeeting() {
+  const t = useT();
   const { token } = useParams<{ token: string }>();
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +40,7 @@ export default function JoinExternalMeetingPage() {
 
   useEffect(() => {
     if (!token) {
-      setError('招待URLが不正です');
+      setError(t('招待URLが不正です', 'This invite link is not valid.'));
       setLoading(false);
       return;
     }
@@ -38,13 +51,13 @@ export default function JoinExternalMeetingPage() {
         if (!isMounted) return;
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          setError(body.error || 'この招待URLは無効です');
+          setError(body.error || t('この招待URLは無効です', 'This invite link is no longer valid.'));
           return;
         }
         setInvite(await res.json());
       })
       .catch(() => {
-        if (isMounted) setError('通信エラーが発生しました');
+        if (isMounted) setError(t('通信エラーが発生しました', 'A network error occurred.'));
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -52,13 +65,13 @@ export default function JoinExternalMeetingPage() {
     return () => {
       isMounted = false;
     };
-  }, [token]);
+  }, [token, t]);
 
   if (loading) {
     return (
       <div className="h-dvh w-screen bg-[#0f1115] flex flex-col items-center justify-center gap-4 text-white">
         <Loader2 className="w-10 h-10 animate-spin text-sky-500" />
-        <p className="font-bold text-sm text-gray-300">招待URLを確認しています...</p>
+        <p className="font-bold text-sm text-gray-300">{t('招待URLを確認しています...', 'Checking your invite link...')}</p>
       </div>
     );
   }
@@ -69,9 +82,9 @@ export default function JoinExternalMeetingPage() {
         <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mb-4">
           <AlertTriangle className="w-8 h-8 text-rose-500" />
         </div>
-        <h1 className="text-2xl font-black mb-2">参加できませんでした</h1>
+        <h1 className="text-2xl font-black mb-2">{t('参加できませんでした', "Couldn't join")}</h1>
         <p className="text-sm text-gray-400 mb-2 max-w-md">
-          {error || 'この招待URLは無効です'}
+          {error || t('この招待URLは無効です', 'This invite link is no longer valid.')}
         </p>
         <div className="flex items-center gap-2 text-gray-500 text-xs font-semibold mt-4">
           <Video className="w-3.5 h-3.5" />

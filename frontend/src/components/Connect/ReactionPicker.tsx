@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { REACTION_EMOJIS, type ReactionEmoji } from '../../types/reactions';
+import { useT } from '../../lib/locale';
+import { REACTION_LABELS_EN } from '../../lib/reactionLabels';
 
 interface ReactionPickerProps {
   anchorRef?: React.RefObject<HTMLElement | null>;
@@ -10,6 +12,7 @@ interface ReactionPickerProps {
 }
 
 export function ReactionPicker({ isOpen, onClose, onSelect }: ReactionPickerProps) {
+  const t = useT();
   // Handle Escape key
   useEffect(() => {
     if (!isOpen) return;
@@ -40,7 +43,9 @@ export function ReactionPicker({ isOpen, onClose, onSelect }: ReactionPickerProp
         */}
         <div className="w-[212px] min-[360px]:w-[312px] min-[680px]:w-[612px] p-2 bg-gray-900/95 border border-gray-700/80 backdrop-blur-2xl rounded-2xl shadow-2xl shadow-black/80 transition-[width] duration-200">
           <div className="flex flex-wrap gap-1.5 justify-center">
-            {REACTION_EMOJIS.map((emoji: ReactionEmoji) => (
+            {REACTION_EMOJIS.map((emoji: ReactionEmoji) => {
+              const label = t(emoji.label, REACTION_LABELS_EN[emoji.id] ?? emoji.label);
+              return (
               <button
                 key={emoji.id}
                 type="button"
@@ -48,21 +53,22 @@ export function ReactionPicker({ isOpen, onClose, onSelect }: ReactionPickerProp
                   onSelect(emoji.id);
                   onClose();
                 }}
-                title={emoji.label}
+                title={label}
                 className="group relative w-11 h-11 shrink-0 flex items-center justify-center rounded-xl transition-all duration-150 hover:bg-white/10 hover:scale-125 active:scale-95"
               >
                 <img
                   src={emoji.src}
-                  alt={emoji.label}
+                  alt={label}
                   className="w-8 h-8 shrink-0 object-contain drop-shadow-md select-none pointer-events-none transition-transform duration-150"
                   loading="eager"
                 />
                 {/* Tooltip on hover */}
                 <span className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-gray-950/95 text-gray-200 text-[10px] font-medium rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none border border-gray-800 shadow-lg z-10">
-                  {emoji.label}
+                  {label}
                 </span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

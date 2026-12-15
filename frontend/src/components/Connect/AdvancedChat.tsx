@@ -27,6 +27,7 @@ import type { ChatMessage, ChatThread } from '../../types/chat';
 import { useAuth } from '../../context/AuthContext';
 import ChatRichEditor, { chatContentStyles } from './ChatRichEditor';
 import EmojiPickerPopover from './EmojiPickerPopover';
+import { useLocale, useT } from '../../lib/locale';
 
 const CHAT_PARTICIPANT_EVENTS = [
   RoomEvent.ParticipantConnected,
@@ -99,6 +100,9 @@ export default function AdvancedChat({
   onBackToVideo,
   isCompact = false,
 }: AdvancedChatProps) {
+  const t = useT();
+  const locale = useLocale();
+  const timeLocale = locale === 'en' ? 'en-US' : undefined;
   const {
     messages,
     allMessages,
@@ -289,7 +293,7 @@ export default function AdvancedChat({
   }, [messages, selfIdentity, scrollToBottom]);
 
   const activeThread = useMemo(() => {
-    return threads.find((t) => t.id === activeThreadId) || threads[0];
+    return threads.find((th) => th.id === activeThreadId) || threads[0];
   }, [threads, activeThreadId]);
 
   const getParticipantMeta = useCallback(
@@ -313,30 +317,30 @@ export default function AdvancedChat({
       // 3. Fallback for self: use Connect participant name if available, otherwise '自分'
       if (identity === selfIdentity) {
         return {
-          name: info?.name && !isUuid(info.name) && info.name !== '参加者' ? info.name : '自分',
+          name: info?.name && !isUuid(info.name) && info.name !== '参加者' ? info.name : t('自分', 'Me'),
           avatarUrl: info?.avatarUrl || null,
         };
       }
 
       // 4. Safe fallback for others: never show raw UUID
-      const safeName = info?.name && !isUuid(info.name) ? info.name : '参加者';
+      const safeName = info?.name && !isUuid(info.name) ? info.name : t('参加者', 'Participant');
       return {
         name: safeName,
         avatarUrl: info?.avatarUrl || null,
       };
     },
-    [selfIdentity, getParticipantInfo, isUuid, allMessages],
+    [selfIdentity, getParticipantInfo, isUuid, allMessages, t],
   );
 
   const getThreadDisplayName = useCallback(
     (thread: ChatThread) => {
-      if (thread.isEveryone) return thread.name;
+      if (thread.isEveryone) return thread.name === '全体チャット' ? t('全体チャット', 'Everyone') : thread.name;
       if (thread.participantIdentities.length > 0) {
         return thread.participantIdentities.map((id) => getParticipantMeta(id).name).join(', ');
       }
-      return !isUuid(thread.name) ? thread.name : 'ダイレクトメッセージ';
+      return !isUuid(thread.name) ? thread.name : t('ダイレクトメッセージ', 'Direct message');
     },
-    [getParticipantMeta, isUuid],
+    [getParticipantMeta, isUuid, t],
   );
 
   // Participant details for active thread (everyone or DM members)
@@ -388,14 +392,14 @@ export default function AdvancedChat({
   // Everyone -> globe-ish "Users" icon; 1-on-1 DM -> the other person's avatar (falls back
   // to a person icon); group DM (2+ others) -> a distinct "multiple people" icon, so the
   // tab bar reads at a glance instead of every non-broadcast thread looking the same.
-  const renderThreadIcon = (t: ChatThread, sizeClass: string) => {
-    if (t.isEveryone) {
+  const renderThreadIcon = (th: ChatThread, sizeClass: string) => {
+    if (th.isEveryone) {
       return <Users className={`${sizeClass} text-sky-400 shrink-0`} />;
     }
-    if (t.participantIdentities.length > 1) {
+    if (th.participantIdentities.length > 1) {
       return <UsersRound className={`${sizeClass} text-emerald-400 shrink-0`} />;
     }
-    const meta = getParticipantMeta(t.participantIdentities[0] ?? '');
+    const meta = getParticipantMeta(th.participantIdentities[0] ?? '');
     if (meta.avatarUrl) {
       return (
         <img
@@ -408,6 +412,12 @@ export default function AdvancedChat({
     return <User className={`${sizeClass} text-emerald-400 shrink-0`} />;
   };
 
+  const replyTargetName = replyingTo
+    ? !isUuid(replyingTo.sender.name)
+      ? replyingTo.sender.name
+      : getParticipantMeta(replyingTo.sender.identity).name
+    : '';
+
   return (
     <div className="flex flex-col h-full w-full bg-[#0d0f14] text-gray-100 select-none overflow-hidden font-sans border-l border-gray-800/80">
       {/* Top Header: Thread Name & Back/Close */}
@@ -417,7 +427,7 @@ export default function AdvancedChat({
             <button
               onClick={onBackToVideo}
               className="p-1 rounded-lg hover:bg-gray-800 text-gray-400 hover:text-white transition-colors shrink-0"
-              title="映像に戻る"
+              title={t('映像に戻る', 'Back to video')}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -429,7 +439,7 @@ export default function AdvancedChat({
               type="button"
               onClick={() => setShowMemberList((prev) => !prev)}
               className="flex items-center gap-1.5 max-w-full px-1.5 py-1 -ml-1 rounded-lg hover:bg-gray-800/70 active:bg-gray-800 transition-colors text-left group"
-              title="参加メンバー一覧を表示"
+              title={t('参加メンバー一覧を表示', 'Show members')}
             >
               {renderThreadIcon(activeThread, 'w-4 h-4')}
               <span className="font-bold text-xs sm:text-sm text-gray-200 truncate group-hover:text-white min-w-0">
@@ -450,7 +460,7 @@ export default function AdvancedChat({
               <div className="absolute top-full left-0 mt-1.5 w-64 max-w-[calc(100vw-2rem)] bg-gray-900 border border-gray-700/90 rounded-xl shadow-2xl z-50 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between px-1 pb-1.5 border-b border-gray-800">
                   <span className="text-[11px] font-bold text-gray-400">
-                    参加メンバー ({threadMembers.length}名)
+                    {t(`参加メンバー (${threadMembers.length}名)`, `Members (${threadMembers.length})`)}
                   </span>
                   <button
                     type="button"
@@ -486,14 +496,14 @@ export default function AdvancedChat({
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         {member.isSelf && (
                           <span className="text-[10px] text-sky-400 bg-sky-950/60 border border-sky-800/50 px-1 rounded font-medium">
-                            自分
+                            {t('自分', 'Me')}
                           </span>
                         )}
                         <span
                           className={`w-2 h-2 rounded-full ${
                             member.isOnline ? 'bg-emerald-500' : 'bg-gray-600'
                           }`}
-                          title={member.isOnline ? '参加中' : '退出中'}
+                          title={member.isOnline ? t('参加中', 'In the call') : t('退出中', 'Left')}
                         />
                       </div>
                     </div>
@@ -508,32 +518,32 @@ export default function AdvancedChat({
         <button
           onClick={() => setShowNewDmModal(true)}
           className="flex items-center gap-1 px-2.5 py-1 bg-sky-500/90 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-95 shrink-0"
-          title="個別・グループDMを作成"
+          title={t('個別・グループDMを作成', 'Start a direct or group message')}
         >
           <Plus className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline text-[11px]">新規DM</span>
+          <span className="hidden sm:inline text-[11px]">{t('新規DM', 'New DM')}</span>
         </button>
       </header>
 
       {/* Threads Tab Bar */}
       <div className="h-9 shrink-0 bg-gray-950/60 border-b border-gray-800/70 px-2 flex items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar">
-        {threads.map((t) => {
-          const isActive = t.id === activeThreadId;
+        {threads.map((th) => {
+          const isActive = th.id === activeThreadId;
           return (
             <button
-              key={t.id}
-              onClick={() => setActiveThreadId(t.id)}
+              key={th.id}
+              onClick={() => setActiveThreadId(th.id)}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all ${
                 isActive
                   ? 'bg-gray-800 text-white shadow-sm border border-gray-700'
                   : 'text-gray-400 hover:text-gray-200 hover:bg-gray-900/80'
               }`}
             >
-              {renderThreadIcon(t, 'w-3.5 h-3.5')}
-              <span className="truncate max-w-[90px]">{getThreadDisplayName(t)}</span>
-              {t.unreadCount > 0 && (
+              {renderThreadIcon(th, 'w-3.5 h-3.5')}
+              <span className="truncate max-w-[90px]">{getThreadDisplayName(th)}</span>
+              {th.unreadCount > 0 && (
                 <span className="px-1.5 py-0.2 bg-rose-500 text-white text-[10px] font-bold rounded-full animate-pulse">
-                  {t.unreadCount}
+                  {th.unreadCount}
                 </span>
               )}
             </button>
@@ -548,7 +558,7 @@ export default function AdvancedChat({
             <div className="flex items-center justify-between border-b border-gray-800 pb-2.5">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-sky-400" />
-                <h4 className="font-bold text-sm text-gray-100">DMの宛先を選択</h4>
+                <h4 className="font-bold text-sm text-gray-100">{t('DMの宛先を選択', 'Choose who to message')}</h4>
               </div>
               <button
                 onClick={() => {
@@ -562,13 +572,13 @@ export default function AdvancedChat({
             </div>
 
             <p className="text-xs text-gray-400">
-              複数人を選択するとグループDMを作成できます。
+              {t('複数人を選択するとグループDMを作成できます。', 'Select several people to create a group message.')}
             </p>
 
             <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
               {otherParticipants.length === 0 ? (
                 <div className="text-center py-6 text-gray-500 text-xs">
-                  他の参加者がまだいません
+                  {t('他の参加者がまだいません', 'No other participants yet')}
                 </div>
               ) : (
                 otherParticipants.map((p) => {
@@ -619,7 +629,7 @@ export default function AdvancedChat({
                 onClick={handleStartDm}
                 className="flex-1 py-2 bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow transition-all active:scale-95"
               >
-                チャットを開始 ({selectedParticipants.length})
+                {t('チャットを開始', 'Start chat')} ({selectedParticipants.length})
               </button>
               <button
                 onClick={() => {
@@ -628,7 +638,7 @@ export default function AdvancedChat({
                 }}
                 className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 font-bold text-xs rounded-xl transition-all active:scale-95"
               >
-                キャンセル
+                {t('キャンセル', 'Cancel')}
               </button>
             </div>
           </div>
@@ -645,8 +655,8 @@ export default function AdvancedChat({
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-1.5 py-8 select-none">
               <MessageSquare className="w-8 h-8 opacity-30" />
-              <p className="text-xs font-semibold">まだメッセージはありません</p>
-              <p className="text-[10px] text-gray-600">最初のメッセージを送信しましょう</p>
+              <p className="text-xs font-semibold">{t('まだメッセージはありません', 'No messages yet')}</p>
+              <p className="text-[10px] text-gray-600">{t('最初のメッセージを送信しましょう', 'Send the first message')}</p>
             </div>
           ) : (
             messages.map((m, idx) => {
@@ -654,7 +664,7 @@ export default function AdvancedChat({
               const isCopied = copiedMessageId === m.id;
               const isEditing = editingMessageId === m.id;
               const isMenuOpen = activeMenuMessageId === m.id;
-              const timeStr = new Date(m.timestamp).toLocaleTimeString([], {
+              const timeStr = new Date(m.timestamp).toLocaleTimeString(timeLocale ? [timeLocale] : [], {
                 hour: '2-digit',
                 minute: '2-digit',
               });
@@ -662,7 +672,7 @@ export default function AdvancedChat({
               // Check if previous message is from the same sender within the same minute (controls avatar & name)
               const prevM = idx > 0 ? messages[idx - 1] : null;
               const prevTimeStr = prevM
-                ? new Date(prevM.timestamp).toLocaleTimeString([], {
+                ? new Date(prevM.timestamp).toLocaleTimeString(timeLocale ? [timeLocale] : [], {
                     hour: '2-digit',
                     minute: '2-digit',
                   })
@@ -677,7 +687,7 @@ export default function AdvancedChat({
               // Check if next message is from the same sender within the same minute (controls timestamp)
               const nextM = idx < messages.length - 1 ? messages[idx + 1] : null;
               const nextTimeStr = nextM
-                ? new Date(nextM.timestamp).toLocaleTimeString([], {
+                ? new Date(nextM.timestamp).toLocaleTimeString(timeLocale ? [timeLocale] : [], {
                     hour: '2-digit',
                     minute: '2-digit',
                   })
@@ -728,11 +738,11 @@ export default function AdvancedChat({
                       <div className="w-full my-1 animate-in fade-in duration-150">
                         <div className="text-[10px] font-semibold text-sky-400 mb-1 flex items-center gap-1">
                           <Pencil className="w-3 h-3 text-white" />
-                          <span>メッセージを編集</span>
+                          <span>{t('メッセージを編集', 'Edit message')}</span>
                         </div>
                         <ChatRichEditor
                           initialContent={m.text}
-                          submitLabel="保存"
+                          submitLabel={t('保存', 'Save')}
                           onCancel={() => setEditingMessageId(null)}
                           onSend={async (html) => {
                             await editMessage(m.id, html);
@@ -813,7 +823,7 @@ export default function AdvancedChat({
                                 ? 'opacity-100 ring-1 ring-sky-500 text-white'
                                 : 'opacity-0 group-hover/bubble:opacity-100 focus:opacity-100'
                             }`}
-                            title="リアクションを追加"
+                            title={t('リアクションを追加', 'Add reaction')}
                           >
                             <SmilePlus className="w-3.5 h-3.5" />
                           </button>
@@ -842,7 +852,7 @@ export default function AdvancedChat({
                                 ? 'opacity-100 ring-1 ring-sky-500 text-white'
                                 : 'opacity-0 group-hover/bubble:opacity-100 focus:opacity-100'
                             }`}
-                            title="オプション"
+                            title={t('オプション', 'Options')}
                           >
                             <MoreHorizontal className="w-3.5 h-3.5" />
                           </button>
@@ -880,7 +890,7 @@ export default function AdvancedChat({
                               className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-gray-800 text-gray-200 hover:text-white transition-colors text-left"
                             >
                               <Reply className="w-3.5 h-3.5 text-sky-400" />
-                              <span>返信</span>
+                              <span>{t('返信', 'Reply')}</span>
                             </button>
 
                             <button
@@ -896,7 +906,7 @@ export default function AdvancedChat({
                               ) : (
                                 <Copy className="w-3.5 h-3.5 text-gray-400" />
                               )}
-                              <span>{isCopied ? 'コピー完了' : 'コピー'}</span>
+                              <span>{isCopied ? t('コピー完了', 'Copied') : t('コピー', 'Copy')}</span>
                             </button>
 
                             {/* 編集・削除は自分のメッセージのみ */}
@@ -912,7 +922,7 @@ export default function AdvancedChat({
                                   className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-gray-800 text-gray-200 hover:text-white transition-colors text-left"
                                 >
                                   <Pencil className="w-3.5 h-3.5 text-gray-300" />
-                                  <span>編集</span>
+                                  <span>{t('編集', 'Edit')}</span>
                                 </button>
                                 <button
                                   type="button"
@@ -923,7 +933,7 @@ export default function AdvancedChat({
                                   className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition-colors text-left"
                                 >
                                   <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                                  <span>削除</span>
+                                  <span>{t('削除', 'Delete')}</span>
                                 </button>
                               </>
                             )}
@@ -948,7 +958,11 @@ export default function AdvancedChat({
                                   ? 'bg-sky-500/20 border-sky-500/60 text-sky-200'
                                   : 'bg-gray-800/80 border-gray-700/80 text-gray-300 hover:bg-gray-800 hover:border-gray-600'
                               }`}
-                              title={hasReacted ? `${emoji} を取り消す` : `${emoji} を追加`}
+                              title={
+                                hasReacted
+                                  ? t(`${emoji} を取り消す`, `Remove ${emoji}`)
+                                  : t(`${emoji} を追加`, `Add ${emoji}`)
+                              }
                             >
                               <span className="text-sm">{emoji}</span>
                               <span className="text-[10px] font-bold">{userIds.length}</span>
@@ -970,7 +984,7 @@ export default function AdvancedChat({
                             setReactionPickerMessageId(m.id);
                           }}
                           className="px-1.5 py-0.5 rounded-lg text-gray-500 hover:text-gray-300 hover:bg-gray-800 border border-transparent hover:border-gray-700 transition-colors flex items-center justify-center"
-                          title="リアクションを追加"
+                          title={t('リアクションを追加', 'Add reaction')}
                         >
                           <SmilePlus className="w-3 h-3" />
                         </button>
@@ -980,7 +994,7 @@ export default function AdvancedChat({
                     {(m.isEdited || isLastInGroup) && (
                       <div className="flex items-center gap-1 mt-0.5 px-1 select-none">
                         {m.isEdited && (
-                          <span className="text-[9px] text-gray-500">(編集済み)</span>
+                          <span className="text-[9px] text-gray-500">{t('(編集済み)', '(edited)')}</span>
                         )}
                         {isLastInGroup && (
                           <span className="text-[9px] text-gray-500">{timeStr}</span>
@@ -1003,7 +1017,7 @@ export default function AdvancedChat({
               onClick={() => scrollToBottom('smooth')}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-500 hover:bg-sky-400 active:scale-95 text-white text-xs font-semibold shadow-xl shadow-black/40 border border-sky-300/30 backdrop-blur-md transition-all group"
             >
-              <span>新規メッセージ{unreadBelowCount > 1 ? ` (${unreadBelowCount})` : ''}</span>
+              <span>{t('新規メッセージ', 'New messages')}{unreadBelowCount > 1 ? ` (${unreadBelowCount})` : ''}</span>
               <ArrowDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
             </button>
           </div>
@@ -1016,10 +1030,10 @@ export default function AdvancedChat({
           <div className="w-full max-w-xs bg-gray-900 border border-gray-700/90 rounded-2xl p-4 shadow-2xl space-y-3">
             <div className="flex items-center gap-2 text-rose-400">
               <AlertCircle className="w-4 h-4" />
-              <h4 className="font-bold text-sm text-gray-100">メッセージを削除</h4>
+              <h4 className="font-bold text-sm text-gray-100">{t('メッセージを削除', 'Delete message')}</h4>
             </div>
             <p className="text-xs text-gray-300">
-              このメッセージを削除しますか？この操作は取り消せません。
+              {t('このメッセージを削除しますか？この操作は取り消せません。', 'Delete this message? This cannot be undone.')}
             </p>
             <div className="flex gap-2 pt-1">
               <button
@@ -1030,14 +1044,14 @@ export default function AdvancedChat({
                 }}
                 className="flex-1 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow transition-all active:scale-95"
               >
-                削除する
+                {t('削除する', 'Delete')}
               </button>
               <button
                 type="button"
                 onClick={() => setDeleteConfirmId(null)}
                 className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 font-bold text-xs rounded-xl transition-all active:scale-95"
               >
-                キャンセル
+                {t('キャンセル', 'Cancel')}
               </button>
             </div>
           </div>
@@ -1050,20 +1064,21 @@ export default function AdvancedChat({
           <div className="flex items-center justify-between px-3 py-1.5 bg-gray-900/90 border border-b-0 border-gray-800 rounded-t-xl text-xs animate-in fade-in slide-in-from-bottom-1">
             <div className="flex items-center gap-1.5 min-w-0 flex-1 mr-2 text-gray-300">
               <Reply className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              {locale === 'en' && <span className="text-gray-400 shrink-0">Replying to</span>}
               <span className="font-bold text-sky-400 shrink-0">
                 {!isUuid(replyingTo.sender.name)
                   ? replyingTo.sender.name
                   : getParticipantMeta(replyingTo.sender.identity).name}
               </span>
               <span className="text-gray-400 truncate">
-                への返信: {extractPlainText(replyingTo.text)}
+                {t('への返信', '')}: {extractPlainText(replyingTo.text)}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setReplyingTo(null)}
               className="text-gray-400 hover:text-white p-0.5 rounded-md hover:bg-gray-800 transition-colors shrink-0"
-              title="返信をキャンセル"
+              title={t('返信をキャンセル', 'Cancel reply')}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1089,14 +1104,13 @@ export default function AdvancedChat({
           }}
           placeholder={
             replyingTo
-              ? `${
-                  !isUuid(replyingTo.sender.name)
-                    ? replyingTo.sender.name
-                    : getParticipantMeta(replyingTo.sender.identity).name
-                }への返信を入力...`
+              ? t(
+                  `${replyTargetName}への返信を入力...`,
+                  `Reply to ${replyTargetName}...`,
+                )
               : activeThread.isEveryone
-              ? '全体にメッセージを送信...'
-              : `${activeThread.name}に送信...`
+              ? t('全体にメッセージを送信...', 'Send a message to everyone...')
+              : t(`${activeThread.name}に送信...`, `Message ${activeThread.name}...`)
           }
         />
       </footer>

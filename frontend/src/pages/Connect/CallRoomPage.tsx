@@ -89,6 +89,7 @@ import { useRoomHosts } from '../../hooks/useRoomHosts';
 import MiniRoomMoveToast from '../../components/Connect/MiniRoomMoveToast';
 import MiniRoomAssignDialog from '../../components/Connect/MiniRoomAssignDialog';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale, useT } from '../../lib/locale';
 import { useRecording } from './useRecording';
 import { useRecordingSync } from './useRecordingSync';
 import { useParticipantPresenceSounds } from './useParticipantPresenceSounds';
@@ -1368,6 +1369,7 @@ function useMicWatchdog(onStatus: (status: MicWatchdogStatus) => void) {
 }
 
 function useMediaEnhancementsState(isGuest: boolean) {
+  const t = useT();
   const background = useBackgroundEffect(isGuest);
   // Shown when the mic watchdog couldn't bring the mic back on its own.
   const [micNotice, setMicNotice] = useState('');
@@ -1376,12 +1378,15 @@ function useMediaEnhancementsState(isGuest: boolean) {
     useCallback((status: MicWatchdogStatus) => {
       if (status === 'failed') {
         setMicNotice(
-          'マイクから音が届いていません。OSのマイク設定（許可・入力音量）を確認するか、マイク設定から別のマイクを選んでください。',
+          t(
+            'マイクから音が届いていません。OSのマイク設定（許可・入力音量）を確認するか、マイク設定から別のマイクを選んでください。',
+            'No sound is coming from your microphone. Check your OS microphone settings (permission and input volume), or pick a different microphone in the microphone settings.',
+          ),
         );
       } else if (status === 'ok') {
         setMicNotice('');
       }
-    }, []),
+    }, [t]),
   );
   const [autoGateEnabled, setAutoGateEnabled] = useState(false);
   const [vadSensitivity, setVadSensitivity] = useState(VAD_POSITIVE_SPEECH_THRESHOLD);
@@ -1393,9 +1398,12 @@ function useMediaEnhancementsState(isGuest: boolean) {
     diagEvent('noise-cancel-overloaded');
     setNoiseCancelEnabled(false);
     setNoiseCancelNotice(
-      'パソコンの処理が追いつかないため、ノイズキャンセリングをOFFにしました（マイク設定からONに戻せます）。',
+      t(
+        'パソコンの処理が追いつかないため、ノイズキャンセリングをOFFにしました（マイク設定からONに戻せます）。',
+        "Noise cancellation was turned off because your computer couldn't keep up. You can turn it back on in the microphone settings.",
+      ),
     );
-  }, []);
+  }, [t]);
   const dismissNoiseCancelNotice = useCallback(() => setNoiseCancelNotice(''), []);
   const autoGateLoading = useVadAutoGate(autoGateEnabled, vadSensitivity, noiseCancelEnabled, handleNoiseCancelOverload);
   useEffect(() => {
@@ -1453,6 +1461,7 @@ function NoiseCancelNotice({ message, onDismiss }: { message: string; onDismiss:
  * fine). Closing it hides it until the next time it comes up.
  */
 function NetworkUnstableBanner({ belowNotice }: { belowNotice: boolean }) {
+  const t = useT();
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
   return (
@@ -1462,8 +1471,10 @@ function NetworkUnstableBanner({ belowNotice }: { belowNotice: boolean }) {
     >
       <div className="flex items-start gap-2 px-4 py-2.5 bg-amber-950/90 border border-amber-500/50 rounded-xl text-xs font-semibold text-white shadow-2xl">
         <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-px" />
-        <span className="flex-1">インターネット接続が不安定です。声や映像が途切れることがあります。</span>
-        <button onClick={() => setDismissed(true)} className="text-amber-200 hover:text-white shrink-0" aria-label="閉じる">
+        <span className="flex-1">
+          {t('インターネット接続が不安定です。声や映像が途切れることがあります。', 'Your internet connection is unstable. Audio and video may cut out.')}
+        </span>
+        <button onClick={() => setDismissed(true)} className="text-amber-200 hover:text-white shrink-0" aria-label={t('閉じる', 'Close')}>
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -1483,6 +1494,7 @@ function MicMenuDropdown({
   onClose: () => void;
   mediaEnhancements: MediaEnhancementsState;
 }) {
+  const t = useT();
   const {
     devices: audioInputs,
     activeDeviceId: activeInputId,
@@ -1525,7 +1537,7 @@ function MicMenuDropdown({
         <div className="flex items-center justify-between border-b border-gray-800 pb-2 px-1">
           <div className="flex items-center gap-1.5">
             <Mic className="w-3.5 h-3.5 text-sky-400" />
-            <h3 className="font-bold text-xs text-gray-100">マイク・スピーカー設定</h3>
+            <h3 className="font-bold text-xs text-gray-100">{t('マイク・スピーカー設定', 'Microphone & speaker settings')}</h3>
           </div>
           <button
             onClick={onClose}
@@ -1537,7 +1549,7 @@ function MicMenuDropdown({
 
         {/* Microphones (Audio Input) */}
         <div className="space-y-1">
-          <p className="text-[10px] font-bold text-gray-400 px-1 uppercase tracking-wider">マイク（入力）</p>
+          <p className="text-[10px] font-bold text-gray-400 px-1 uppercase tracking-wider">{t('マイク（入力）', 'Microphone (input)')}</p>
           <div className="space-y-0.5 max-h-32 overflow-y-auto no-scrollbar">
             {audioInputs.map((device) => {
               const isSelected = device.deviceId === activeInputId;
@@ -1555,18 +1567,18 @@ function MicMenuDropdown({
                       : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                   }`}
                 >
-                  <span className="truncate">{device.label || `マイク (${device.deviceId.slice(0, 5)}...)`}</span>
+                  <span className="truncate">{device.label || t(`マイク (${device.deviceId.slice(0, 5)}...)`, `Microphone (${device.deviceId.slice(0, 5)}...)`)}</span>
                   {isSelected && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                 </button>
               );
             })}
             {audioInputs.length === 0 && (
-              <p className="text-[11px] text-gray-500 py-1 px-1">利用可能なマイクがありません</p>
+              <p className="text-[11px] text-gray-500 py-1 px-1">{t('利用可能なマイクがありません', 'No microphones available')}</p>
             )}
           </div>
           {microphoneTrack && (
             <div className="space-y-1 px-1 pt-1">
-              <p className="text-[10px] text-gray-400">マイク入力テスト（話すとバーが動きます）</p>
+              <p className="text-[10px] text-gray-400">{t('マイク入力テスト（話すとバーが動きます）', 'Microphone test (the bar moves when you speak)')}</p>
               <div className="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-emerald-500 rounded-full transition-[width] duration-75"
@@ -1574,7 +1586,7 @@ function MicMenuDropdown({
                 />
               </div>
               {!isMicrophoneEnabled && (
-                <p className="text-[10px] text-gray-500">ミュート中です（バーは動きますが、相手には聞こえていません）</p>
+                <p className="text-[10px] text-gray-500">{t('ミュート中です（バーは動きますが、相手には聞こえていません）', "You're muted (the bar still moves, but others can't hear you)")}</p>
               )}
             </div>
           )}
@@ -1583,7 +1595,7 @@ function MicMenuDropdown({
         {/* Speakers (Audio Output) if available */}
         {audioOutputs.length > 0 && (
           <div className="space-y-1 border-t border-gray-800/80 pt-2">
-            <p className="text-[10px] font-bold text-gray-400 px-1 uppercase tracking-wider">スピーカー（出力）</p>
+            <p className="text-[10px] font-bold text-gray-400 px-1 uppercase tracking-wider">{t('スピーカー（出力）', 'Speaker (output)')}</p>
             <div className="space-y-0.5 max-h-28 overflow-y-auto no-scrollbar">
               {audioOutputs.map((device) => {
                 const isSelected = device.deviceId === activeOutputId;
@@ -1600,7 +1612,7 @@ function MicMenuDropdown({
                         : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                     }`}
                   >
-                    <span className="truncate">{device.label || `スピーカー (${device.deviceId.slice(0, 5)}...)`}</span>
+                    <span className="truncate">{device.label || t(`スピーカー (${device.deviceId.slice(0, 5)}...)`, `Speaker (${device.deviceId.slice(0, 5)}...)`)}</span>
                     {isSelected && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                   </button>
                 );
@@ -1618,7 +1630,7 @@ function MicMenuDropdown({
           className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-gray-200 border border-gray-700 font-bold text-xs rounded-xl transition-colors"
         >
           <Volume2 className={`w-3.5 h-3.5 ${testingSpeaker ? 'animate-pulse text-sky-400' : ''}`} />
-          <span>{testingSpeaker ? '再生中...' : 'スピーカーをテスト'}</span>
+          <span>{testingSpeaker ? t('再生中...', 'Playing...') : t('スピーカーをテスト', 'Test speaker')}</span>
         </button>
 
         {/* GTCRN Noise Cancellation */}
@@ -1627,8 +1639,8 @@ function MicMenuDropdown({
             <div className="flex items-center gap-2">
               <Volume2 className="w-4 h-4 text-sky-400" />
               <div>
-                <p className="text-xs font-bold text-gray-200">ノイズキャンセリング</p>
-                <p className="text-[10px] text-gray-400">マイクの周囲の雑音を除去</p>
+                <p className="text-xs font-bold text-gray-200">{t('ノイズキャンセリング', 'Noise cancellation')}</p>
+                <p className="text-[10px] text-gray-400">{t('マイクの周囲の雑音を除去', 'Removes background noise around your mic')}</p>
               </div>
             </div>
 
@@ -1653,8 +1665,8 @@ function MicMenuDropdown({
             <div className="flex items-center gap-2">
               <MicOff className="w-4 h-4 text-sky-400" />
               <div>
-                <p className="text-xs font-bold text-gray-200">自動ミュート（発話検知）</p>
-                <p className="text-[10px] text-gray-400">話していない間は送信しない</p>
+                <p className="text-xs font-bold text-gray-200">{t('自動ミュート（発話検知）', 'Auto-mute (voice detection)')}</p>
+                <p className="text-[10px] text-gray-400">{t('話していない間は送信しない', "Doesn't send audio while you're not speaking")}</p>
               </div>
             </div>
 
@@ -1678,7 +1690,7 @@ function MicMenuDropdown({
           {autoGateEnabled && (
             <div className="pl-6 pt-1 space-y-1">
               <div className="flex items-center justify-between text-[10px] text-gray-400">
-                <span>ノイズキャンセリングレベル</span>
+                <span>{t('ノイズキャンセリングレベル', 'Noise cancellation level')}</span>
                 <span className="text-gray-300 tabular-nums">
                   {Math.round(
                     ((vadSensitivity - VAD_SENSITIVITY_MIN) / (VAD_SENSITIVITY_MAX - VAD_SENSITIVITY_MIN)) * 100,
@@ -1696,8 +1708,8 @@ function MicMenuDropdown({
                 className="w-full accent-sky-500"
               />
               <div className="flex items-center justify-between text-[9px] text-gray-500">
-                <span>小さい声も拾う</span>
-                <span>うるさい環境向け</span>
+                <span>{t('小さい声も拾う', 'Picks up quiet voices')}</span>
+                <span>{t('うるさい環境向け', 'For noisy places')}</span>
               </div>
             </div>
           )}
@@ -1719,6 +1731,8 @@ function CameraMenuDropdown({
   onClose: () => void;
   mediaEnhancements: MediaEnhancementsState;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const {
     devices: videoInputs,
     activeDeviceId: activeVideoId,
@@ -1730,10 +1744,13 @@ function CameraMenuDropdown({
 
   const currentBackgroundLabel =
     background.mode === 'off'
-      ? 'オフ'
+      ? t('オフ', 'Off')
       : background.mode === 'blur'
-        ? 'ぼかし'
-        : PRESETS.find((p) => p.id === background.imageId)?.label ?? 'アップロード画像';
+        ? t('ぼかし', 'Blur')
+        : (() => {
+            const preset = PRESETS.find((p) => p.id === background.imageId);
+            return preset ? (locale === 'en' ? preset.labelEn : preset.label) : t('アップロード画像', 'Uploaded image');
+          })();
   const currentBackgroundThumb = background.mode === 'image' ? background.imageUrlFor(background.imageId) : undefined;
   const CurrentBackgroundIcon = background.mode === 'off' ? Ban : background.mode === 'blur' ? Droplets : ImageIcon;
 
@@ -1743,7 +1760,7 @@ function CameraMenuDropdown({
         <div className="flex items-center justify-between border-b border-gray-800 pb-2 px-1">
           <div className="flex items-center gap-1.5">
             <Video className="w-3.5 h-3.5 text-sky-400" />
-            <h3 className="font-bold text-xs text-gray-100">カメラ設定</h3>
+            <h3 className="font-bold text-xs text-gray-100">{t('カメラ設定', 'Camera settings')}</h3>
           </div>
           <button
             onClick={onClose}
@@ -1755,7 +1772,7 @@ function CameraMenuDropdown({
 
         {/* Video Devices List */}
         <div className="space-y-1">
-          <p className="text-[10px] font-bold text-gray-400 px-1 uppercase tracking-wider">カメラ（映像入力）</p>
+          <p className="text-[10px] font-bold text-gray-400 px-1 uppercase tracking-wider">{t('カメラ（映像入力）', 'Camera (video input)')}</p>
           <div className="space-y-0.5 max-h-44 overflow-y-auto no-scrollbar">
             {videoInputs.map((device) => {
               const isSelected = device.deviceId === activeVideoId;
@@ -1773,13 +1790,13 @@ function CameraMenuDropdown({
                       : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                   }`}
                 >
-                  <span className="truncate">{device.label || `カメラ (${device.deviceId.slice(0, 5)}...)`}</span>
+                  <span className="truncate">{device.label || t(`カメラ (${device.deviceId.slice(0, 5)}...)`, `Camera (${device.deviceId.slice(0, 5)}...)`)}</span>
                   {isSelected && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                 </button>
               );
             })}
             {videoInputs.length === 0 && (
-              <p className="text-[11px] text-gray-500 py-1 px-1">利用可能なカメラがありません</p>
+              <p className="text-[11px] text-gray-500 py-1 px-1">{t('利用可能なカメラがありません', 'No cameras available')}</p>
             )}
           </div>
         </div>
@@ -1803,8 +1820,8 @@ function CameraMenuDropdown({
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-xs font-bold text-gray-200">背景を変更</p>
-                <p className="text-[10px] text-gray-400 truncate">現在: {currentBackgroundLabel}</p>
+                <p className="text-xs font-bold text-gray-200">{t('背景を変更', 'Change background')}</p>
+                <p className="text-[10px] text-gray-400 truncate">{t('現在', 'Current')}: {currentBackgroundLabel}</p>
               </div>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-gray-500 shrink-0" />
@@ -1822,6 +1839,7 @@ function CameraMenuDropdown({
 }
 
 function MicButton({ mediaEnhancements }: { mediaEnhancements: MediaEnhancementsState }) {
+  const t = useT();
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1841,16 +1859,16 @@ function MicButton({ mediaEnhancements }: { mediaEnhancements: MediaEnhancements
     >
       <button
         onClick={toggleMic}
-        title={isMicrophoneEnabled ? 'マイクをミュート' : 'マイクをミュート解除'}
+        title={isMicrophoneEnabled ? t('マイクをミュート', 'Mute microphone') : t('マイクをミュート解除', 'Unmute microphone')}
         className="flex flex-col items-center justify-center gap-0.5 min-w-[3.5rem] sm:min-w-[4rem] px-3 py-1.5 transition-colors hover:brightness-110 active:scale-95 rounded-l-xl"
       >
         {isMicrophoneEnabled ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5 text-rose-400" />}
-        <ControlButtonLabel>マイク</ControlButtonLabel>
+        <ControlButtonLabel>{t('マイク', 'Mic')}</ControlButtonLabel>
       </button>
 
       <button
         onClick={() => setIsOpen((prev) => !prev)}
-        title="マイク・スピーカー設定"
+        title={t('マイク・スピーカー設定', 'Microphone & speaker settings')}
         className={`flex items-center justify-center px-2 border-l transition-colors rounded-r-xl ${
           isMicrophoneEnabled
             ? 'border-sky-400/40 hover:bg-sky-700/60 text-white/90'
@@ -1868,6 +1886,7 @@ function MicButton({ mediaEnhancements }: { mediaEnhancements: MediaEnhancements
 }
 
 function CameraButton({ mediaEnhancements }: { mediaEnhancements: MediaEnhancementsState }) {
+  const t = useT();
   const { localParticipant, isCameraEnabled } = useLocalParticipant();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1895,16 +1914,16 @@ function CameraButton({ mediaEnhancements }: { mediaEnhancements: MediaEnhanceme
     >
       <button
         onClick={toggleCam}
-        title={isCameraEnabled ? 'カメラをオフ' : 'カメラをオン'}
+        title={isCameraEnabled ? t('カメラをオフ', 'Turn camera off') : t('カメラをオン', 'Turn camera on')}
         className="flex flex-col items-center justify-center gap-0.5 min-w-[3.5rem] sm:min-w-[4rem] px-3 py-1.5 transition-colors hover:brightness-110 active:scale-95 rounded-l-xl"
       >
         {isCameraEnabled ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5 text-rose-400" />}
-        <ControlButtonLabel>カメラ</ControlButtonLabel>
+        <ControlButtonLabel>{t('カメラ', 'Camera')}</ControlButtonLabel>
       </button>
 
       <button
         onClick={() => setIsOpen((prev) => !prev)}
-        title="カメラ設定"
+        title={t('カメラ設定', 'Camera settings')}
         className={`flex items-center justify-center px-2 border-l transition-colors rounded-r-xl ${
           isCameraEnabled
             ? 'border-sky-400/40 hover:bg-sky-700/60 text-white/90'
@@ -1945,20 +1964,22 @@ function useScreenShareToggle() {
 }
 
 function ScreenShareButton() {
+  const t = useT();
   const { isSupported, isScreenShareEnabled, toggleShare } = useScreenShareToggle();
 
   if (!isSupported) return null;
 
   return (
-    <button onClick={toggleShare} title="画面共有" className={controlButtonClass(isScreenShareEnabled)}>
+    <button onClick={toggleShare} title={t('画面共有', 'Share screen')} className={controlButtonClass(isScreenShareEnabled)}>
       <ScreenShare className="w-5 h-5" />
-      <ControlButtonLabel>共有</ControlButtonLabel>
+      <ControlButtonLabel>{t('共有', 'Share')}</ControlButtonLabel>
     </button>
   );
 }
 
 /** Same screen-share toggle, styled as a row inside `MoreMenu` for when the bar is too narrow. */
 function ScreenShareMenuItem({ onSelect }: { onSelect: () => void }) {
+  const t = useT();
   const { isSupported, isScreenShareEnabled, toggleShare } = useScreenShareToggle();
 
   if (!isSupported) return null;
@@ -1972,12 +1993,13 @@ function ScreenShareMenuItem({ onSelect }: { onSelect: () => void }) {
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <ScreenShare className="w-4 h-4 text-sky-400" />
-      <span>{isScreenShareEnabled ? '画面共有を停止' : '画面共有'}</span>
+      <span>{isScreenShareEnabled ? t('画面共有を停止', 'Stop sharing') : t('画面共有', 'Share screen')}</span>
     </button>
   );
 }
 
 function LeaveButton({ isHost, mainRoomId }: { isHost?: boolean; mainRoomId?: string }) {
+  const t = useT();
   const room = useRoomContext();
   const [showConfirm, setShowConfirm] = useState(false);
   const [showHostLeaveWarning, setShowHostLeaveWarning] = useState(false);
@@ -2018,11 +2040,11 @@ function LeaveButton({ isHost, mainRoomId }: { isHost?: boolean; mainRoomId?: st
     <>
       <button
         onClick={() => setShowConfirm(true)}
-        title="通話を終了"
+        title={t('通話を終了', 'Leave call')}
         className={controlButtonClass(false, true)}
       >
         <PhoneOff className="w-5 h-5" />
-        <ControlButtonLabel>退出</ControlButtonLabel>
+        <ControlButtonLabel>{t('退出', 'Leave')}</ControlButtonLabel>
       </button>
 
       <LeaveConfirmModal
@@ -2062,10 +2084,11 @@ function ChatToggleButton({
   unreadCount: number;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
-    <button onClick={onClick} title="チャット" className={`relative ${controlButtonClass(isOpen)}`}>
+    <button onClick={onClick} title={t('チャット', 'Chat')} className={`relative ${controlButtonClass(isOpen)}`}>
       <MessageSquare className="w-5 h-5" />
-      <ControlButtonLabel>チャット</ControlButtonLabel>
+      <ControlButtonLabel>{t('チャット', 'Chat')}</ControlButtonLabel>
       {unreadCount > 0 && (
         <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-rose-500 text-white text-[9px] font-bold rounded-full border-2 border-gray-950 flex items-center justify-center animate-pulse">
           {unreadCount}
@@ -2085,13 +2108,14 @@ function ChatMenuItem({
   unreadCount: number;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <MessageSquare className="w-4 h-4 text-sky-400" />
-      <span>{isOpen ? 'チャットを閉じる' : 'チャット'}</span>
+      <span>{isOpen ? t('チャットを閉じる', 'Close chat') : t('チャット', 'Chat')}</span>
       {unreadCount > 0 && (
         <span className="ml-auto min-w-4 h-4 px-1 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
           {unreadCount}
@@ -2111,28 +2135,30 @@ function ReactionButton({
   onClick: () => void;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
 }) {
+  const t = useT();
   return (
     <button
       ref={buttonRef}
       onClick={onClick}
-      title="リアクション"
+      title={t('リアクション', 'Reactions')}
       className={controlButtonClass(isOpen)}
     >
       <Smile className="w-5 h-5" />
-      <ControlButtonLabel>リアクション</ControlButtonLabel>
+      <ControlButtonLabel>{t('リアクション', 'React')}</ControlButtonLabel>
     </button>
   );
 }
 
 /** Same reaction picker entry, styled as a row inside `MoreMenu` for when the bar is too narrow. */
 function ReactionMenuItem({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <Smile className="w-4 h-4 text-sky-400" />
-      <span>リアクション</span>
+      <span>{t('リアクション', 'Reactions')}</span>
     </button>
   );
 }
@@ -2148,10 +2174,11 @@ function ParticipantsButton({
   pendingCount: number;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
-    <button onClick={onClick} title="参加者" className={`relative ${controlButtonClass(isOpen)}`}>
+    <button onClick={onClick} title={t('参加者', 'People')} className={`relative ${controlButtonClass(isOpen)}`}>
       <Users className="w-5 h-5" />
-      <ControlButtonLabel>参加者</ControlButtonLabel>
+      <ControlButtonLabel>{t('参加者', 'People')}</ControlButtonLabel>
       {pendingCount > 0 && (
         <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-rose-500 text-white text-[9px] font-bold rounded-full border-2 border-gray-950 flex items-center justify-center animate-pulse">
           {pendingCount}
@@ -2171,13 +2198,14 @@ function ParticipantsMenuItem({
   pendingCount: number;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <Users className="w-4 h-4 text-sky-400" />
-      <span>{isOpen ? '参加者一覧を閉じる' : '参加者'}</span>
+      <span>{isOpen ? t('参加者一覧を閉じる', 'Close people list') : t('参加者', 'People')}</span>
       {pendingCount > 0 && (
         <span className="ml-auto min-w-4 h-4 px-1 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
           {pendingCount}
@@ -2189,23 +2217,25 @@ function ParticipantsMenuItem({
 
 /** Opens the mini-room (breakout room) creation dialog. */
 function MiniRoomButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
-    <button onClick={onClick} title="ミニルーム" className={controlButtonClass(false)}>
+    <button onClick={onClick} title={t('ミニルーム', 'Breakout rooms')} className={controlButtonClass(false)}>
       <DoorOpen className="w-5 h-5" />
-      <ControlButtonLabel>ミニルーム</ControlButtonLabel>
+      <ControlButtonLabel>{t('ミニルーム', 'Breakout rooms')}</ControlButtonLabel>
     </button>
   );
 }
 
 /** Same mini-room entry point, styled as a row inside `MoreMenu` for when the bar is too narrow. */
 function MiniRoomMenuItem({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <DoorOpen className="w-4 h-4 text-sky-400" />
-      <span>ミニルーム</span>
+      <span>{t('ミニルーム', 'Breakout rooms')}</span>
     </button>
   );
 }
@@ -2433,10 +2463,11 @@ function PipButton({
   isPipActive: boolean;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
-      title={isPipActive ? 'PiPを閉じる' : 'PiPで開く'}
+      title={isPipActive ? t('PiPを閉じる', 'Close PiP') : t('PiPで開く', 'Open in PiP')}
       className={controlButtonClass(isPipActive)}
     >
       <PictureInPicture2 className="w-5 h-5" />
@@ -2453,13 +2484,14 @@ function PipMenuItem({
   isPipActive: boolean;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <PictureInPicture2 className="w-4 h-4 text-sky-400" />
-      <span>{isPipActive ? 'PiP表示中' : 'PiPで開く'}</span>
+      <span>{isPipActive ? t('PiP表示中', 'PiP is on') : t('PiPで開く', 'Open in PiP')}</span>
     </button>
   );
 }
@@ -2473,6 +2505,7 @@ function MoreMenu({
 }: {
   collapsedItems: OverflowBarItem[];
 }) {
+  const t = useT();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
@@ -2483,11 +2516,11 @@ function MoreMenu({
       <button
         ref={triggerRef}
         onClick={() => setIsOpen((prev) => !prev)}
-        title="その他のメニュー"
+        title={t('その他のメニュー', 'More')}
         className={`relative ${controlButtonClass(isOpen)}`}
       >
         <Ellipsis className="w-5 h-5" />
-        <ControlButtonLabel>その他</ControlButtonLabel>
+        <ControlButtonLabel>{t('その他', 'More')}</ControlButtonLabel>
         {badgeTotal > 0 && (
           <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-rose-500 text-white text-[9px] font-bold rounded-full border-2 border-gray-950 flex items-center justify-center animate-pulse">
             {badgeTotal}
@@ -2508,9 +2541,9 @@ function MoreMenu({
   );
 }
 
-const LAYOUT_MODE_OPTIONS: { mode: LayoutMode; label: string; icon: typeof LayoutGrid }[] = [
-  { mode: 'grid', label: 'グリッド', icon: LayoutGrid },
-  { mode: 'speaker', label: 'スピーカー', icon: Maximize2 },
+const LAYOUT_MODE_OPTIONS: { mode: LayoutMode; label: string; labelEn: string; icon: typeof LayoutGrid }[] = [
+  { mode: 'grid', label: 'グリッド', labelEn: 'Grid', icon: LayoutGrid },
+  { mode: 'speaker', label: 'スピーカー', labelEn: 'Speaker', icon: Maximize2 },
 ];
 
 /**
@@ -2530,18 +2563,19 @@ function LayoutModeButton({
   mode: LayoutMode;
   onSelect: (mode: LayoutMode) => void;
 }) {
+  const t = useT();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const activeOption = LAYOUT_MODE_OPTIONS.find((o) => o.mode === mode);
   const ActiveIcon = activeOption?.icon ?? LayoutGrid;
-  const activeLabel = activeOption?.label ?? '表示';
+  const activeLabel = activeOption ? t(activeOption.label, activeOption.labelEn) : t('表示', 'View');
 
   return (
     <div className="relative flex items-center">
       <button
         ref={triggerRef}
         onClick={() => setIsOpen((prev) => !prev)}
-        title="表示レイアウトを変更"
+        title={t('表示レイアウトを変更', 'Change layout')}
         className="flex items-center gap-1.5 px-2.5 py-1 bg-gray-900/90 hover:bg-gray-800 border border-gray-700/80 hover:border-gray-600 rounded-md text-xs font-semibold text-gray-200 hover:text-white transition-all active:scale-95 shrink-0"
       >
         <ActiveIcon className="w-3.5 h-3.5 text-sky-400" />
@@ -2551,8 +2585,8 @@ function LayoutModeButton({
       {isOpen && (
         <DropdownPortal anchorRef={triggerRef} onClose={() => setIsOpen(false)} align="right" direction="down">
           <div className="w-52 bg-gray-900/95 border border-gray-700/80 rounded-2xl shadow-2xl p-2 text-white">
-            <div className="px-2.5 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">表示レイアウト</div>
-            {LAYOUT_MODE_OPTIONS.map(({ mode: optionMode, label, icon: Icon }) => {
+            <div className="px-2.5 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">{t('表示レイアウト', 'Layout')}</div>
+            {LAYOUT_MODE_OPTIONS.map(({ mode: optionMode, label, labelEn, icon: Icon }) => {
               const isActive = optionMode === mode;
               return (
                 <button
@@ -2566,7 +2600,7 @@ function LayoutModeButton({
                   }`}
                 >
                   <Icon className={`w-4 h-4 ${isActive ? 'text-sky-300' : 'text-sky-400'}`} />
-                  <span>{label}</span>
+                  <span>{t(label, labelEn)}</span>
                   {isActive && <Check className="w-3.5 h-3.5 ml-auto text-sky-300" />}
                 </button>
               );
@@ -2640,6 +2674,7 @@ function CustomVideoConference({
 }) {
   renderMeterBegin('conference');
   useLayoutEffect(() => renderMeterEnd('conference'));
+  const t = useT();
   const { localParticipant } = useLocalParticipant();
   // Prefer the authenticated user id (matches useAdvancedChat's selfIdentity and the
   // backend's LiveKit identity for logged-in joiners; localParticipant.identity is empty
@@ -2663,11 +2698,11 @@ function CustomVideoConference({
   const hasLocalCameraPublication = layout.gridTracks
     .concat(layout.stageTracks, layout.stripTracks)
     .some(
-      (t) =>
-        t.participant.isLocal &&
-        t.source === Track.Source.Camera &&
-        'publication' in t &&
-        !!(t as { publication?: unknown }).publication,
+      (track) =>
+        track.participant.isLocal &&
+        track.source === Track.Source.Camera &&
+        'publication' in track &&
+        !!(track as { publication?: unknown }).publication,
     );
   const layoutKey = hasLocalCameraPublication ? 'camera-live' : 'camera-pending';
 
@@ -3013,14 +3048,14 @@ function CustomVideoConference({
           <div className="flex items-center gap-3 px-4 py-2 bg-sky-950/90 hover:bg-sky-900/90 border border-sky-500/50 rounded-2xl shadow-2xl text-white">
             <div className="flex items-center gap-2">
               <ScreenShare className="w-4 h-4 text-sky-400" />
-              <span className="text-xs font-semibold">画面共有中：PiPを開くと参加者の顔を確認できます</span>
+              <span className="text-xs font-semibold">{t('画面共有中：PiPを開くと参加者の顔を確認できます', "You're sharing your screen. Open PiP to see everyone's faces.")}</span>
             </div>
             <button
               onClick={onOpenPip}
               className="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-1.5"
             >
               <PictureInPicture2 className="w-3.5 h-3.5" />
-              <span>PiPで開く</span>
+              <span>{t('PiPで開く', 'Open in PiP')}</span>
             </button>
           </div>
         </div>
@@ -3215,6 +3250,7 @@ function CallRoomInner({
 }) {
   renderMeterBegin('call-inner');
   useLayoutEffect(() => renderMeterEnd('call-inner'));
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
@@ -3514,20 +3550,20 @@ function CallRoomInner({
           {recording.isRecording ? (
             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-rose-500/15 border border-rose-500/30 rounded-md text-xs font-bold text-rose-400 animate-pulse shrink-0">
               <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-              <span>録画中</span>
+              <span>{t('録画中', 'Recording')}</span>
             </div>
           ) : (
             <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
           )}
           <h2 className="font-bold text-sm text-gray-100 truncate max-w-[180px] sm:max-w-xs md:max-w-md">
-            {roomTitle || 'ミーティング'}
+            {roomTitle || t('ミーティング', 'Meeting')}
           </h2>
 
           {/* Room Code Badge with Copy */}
           <button
             onClick={copyRoomUrl}
             className="flex items-center gap-1.5 px-2 py-0.5 bg-gray-900/90 hover:bg-gray-800 border border-gray-700/80 hover:border-gray-600 rounded-md text-xs font-mono text-gray-300 hover:text-white transition-all active:scale-95 shrink-0"
-            title="招待URLをコピー"
+            title={t('招待URLをコピー', 'Copy invite link')}
           >
             <span>{roomId}</span>
             {copied ? (
@@ -3541,7 +3577,7 @@ function CallRoomInner({
               main-room invite code, this just supplements it while inside a mini room. */}
           {!miniRooms.isInMainRoom && (
             <span className="flex items-center gap-1 px-2 py-0.5 bg-sky-500/15 border border-sky-500/30 rounded-md text-xs font-bold text-sky-300 shrink-0">
-              現在: {miniRooms.rooms.find((r) => r.id === miniRooms.currentRoomId)?.name ?? 'ミニルーム'}
+              {t('現在', 'Current')}: {miniRooms.rooms.find((r) => r.id === miniRooms.currentRoomId)?.name ?? t('ミニルーム', 'Breakout room')}
             </span>
           )}
         </div>
@@ -3693,6 +3729,7 @@ function PreJoinStage({
   submitDisabled?: boolean;
   submitDisabledLabel?: string;
 }) {
+  const t = useT();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -3771,15 +3808,15 @@ function PreJoinStage({
               <span>SmiRing Connect</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-black text-gray-900 tracking-tight">
-              {roomTitle ? roomTitle : 'ミーティングに参加'}
+              {roomTitle ? roomTitle : t('ミーティングに参加', 'Join meeting')}
             </h1>
             {!anonymous && (
               <button
                 onClick={copyRoomUrl}
                 className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 hover:border-sky-300 rounded-lg text-sm font-bold text-gray-600 transition-all active:scale-95"
-                title="招待URLをコピー"
+                title={t('招待URLをコピー', 'Copy invite link')}
               >
-                <span className="text-sky-600">ルームコード:</span>
+                <span className="text-sky-600">{t('ルームコード', 'Room code')}:</span>
                 <span className="font-mono">{roomId}</span>
                 {copied ? (
                   <Check className="w-4 h-4 text-emerald-500" />
@@ -3796,7 +3833,7 @@ function PreJoinStage({
               className="self-start flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-600 font-bold text-sm rounded-xl shadow-sm hover:shadow transition-all duration-200 active:scale-95"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>戻る</span>
+              <span>{t('戻る', 'Back')}</span>
             </button>
           )}
         </div>
@@ -3811,13 +3848,13 @@ function PreJoinStage({
           {profileLoading ? (
             <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-3">
               <Loader2 className="w-8 h-8 animate-spin text-sky-500" />
-              <p className="text-xs font-semibold">プロフィール情報を読み込み中...</p>
+              <p className="text-xs font-semibold">{t('プロフィール情報を読み込み中...', 'Loading your profile...')}</p>
             </div>
           ) : (
             <PreJoinScreen
               defaultUsername={defaultDisplayName}
               avatarUrl={myAvatarUrl}
-              joinLabel="このルームに参加"
+              joinLabel={t('このルームに参加', 'Join this room')}
               requireUsername={anonymous}
               isGuest={anonymous}
               submitDisabled={submitDisabled}
@@ -3848,6 +3885,7 @@ export default function CallRoomPage({
 }: {
   anonymousInvite?: AnonymousInvite;
 } = {}) {
+  const t = useT();
   const navigate = useNavigate();
   const { roomId: routeRoomId } = useParams<{ roomId: string }>();
   const roomId = anonymousInvite?.roomId ?? routeRoomId;
@@ -3947,13 +3985,16 @@ export default function CallRoomPage({
           const body = await res.json().catch(() => ({}));
           setErrorMsg(
             body.detail ||
-              '通話サーバー（LiveKit）がまだ準備中です。カメラ・マイクの確認まではできています。',
+              t(
+                '通話サーバー（LiveKit）がまだ準備中です。カメラ・マイクの確認まではできています。',
+                "The call server (LiveKit) isn't ready yet. Your camera and microphone check worked.",
+              ),
           );
           return;
         }
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          setErrorMsg(body.error || `トークンの取得に失敗しました (${res.status})`);
+          setErrorMsg(body.error || t(`トークンの取得に失敗しました (${res.status})`, `Couldn't get a call token (${res.status})`));
           return;
         }
 
@@ -3967,10 +4008,10 @@ export default function CallRoomPage({
         setIsHost(!!data.is_host);
         setStage('in-call');
       } catch (e) {
-        setErrorMsg((e instanceof Error && e.message) || '接続中にエラーが発生しました');
+        setErrorMsg((e instanceof Error && e.message) || t('接続中にエラーが発生しました', 'An error occurred while connecting'));
       }
     },
-    [anonymousInvite, roomId, guestUsername],
+    [anonymousInvite, roomId, guestUsername, t],
   );
 
   // Fetch token and connect to room, once the pre-join stage has been completed.
@@ -3992,7 +4033,7 @@ export default function CallRoomPage({
           if (!isMounted) return;
           if (!res.ok) {
             const body = await res.json().catch(() => ({}));
-            setErrorMsg(body.error || `入室リクエストに失敗しました (${res.status})`);
+            setErrorMsg(body.error || t(`入室リクエストに失敗しました (${res.status})`, `Couldn't send your join request (${res.status})`));
             return;
           }
           const data = await res.json();
@@ -4012,14 +4053,17 @@ export default function CallRoomPage({
           const body = await res.json().catch(() => ({}));
           setErrorMsg(
             body.detail ||
-              '通話サーバー（LiveKit）がまだ準備中です。カメラ・マイクの確認まではできています。',
+              t(
+                '通話サーバー（LiveKit）がまだ準備中です。カメラ・マイクの確認まではできています。',
+                "The call server (LiveKit) isn't ready yet. Your camera and microphone check worked.",
+              ),
           );
           return;
         }
 
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          setErrorMsg(body.error || `トークンの取得に失敗しました (${res.status})`);
+          setErrorMsg(body.error || t(`トークンの取得に失敗しました (${res.status})`, `Couldn't get a call token (${res.status})`));
           return;
         }
 
@@ -4036,7 +4080,7 @@ export default function CallRoomPage({
         setStage('in-call');
       } catch (e) {
         if (isMounted) {
-          setErrorMsg((e instanceof Error && e.message) || '接続中にエラーが発生しました');
+          setErrorMsg((e instanceof Error && e.message) || t('接続中にエラーが発生しました', 'An error occurred while connecting'));
         }
       }
     };
@@ -4046,7 +4090,7 @@ export default function CallRoomPage({
     return () => {
       isMounted = false;
     };
-  }, [roomId, stage, user?.id, choices?.username, anonymousInvite]);
+  }, [roomId, stage, user?.id, choices?.username, anonymousInvite, t]);
 
   // Waiting-room heartbeat: pings every 5s while sitting in the waitlist so the host's
   // Participants panel can tell "still actually waiting" apart from "closed the tab /
@@ -4110,7 +4154,7 @@ export default function CallRoomPage({
             return;
           }
           if (data.status === 'denied') {
-            setErrorMsg('入室が許可されませんでした');
+            setErrorMsg(t('入室が許可されませんでした', 'The host did not let you in'));
             return;
           }
         }
@@ -4125,7 +4169,7 @@ export default function CallRoomPage({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [stage, anonymousInvite, waitlistId, roomId, claimAnonymousToken]);
+  }, [stage, anonymousInvite, waitlistId, roomId, claimAnonymousToken, t]);
 
   // No videoCaptureDefaults/audioCaptureDefaults here any more: <LiveKitRoom>
   // below no longer auto-captures (video/audio are false) — the camera/mic are
@@ -4270,22 +4314,22 @@ export default function CallRoomPage({
         <div className="w-16 h-16 rounded-3xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center mb-4">
           <Check className="w-8 h-8 text-sky-400" />
         </div>
-        <h1 className="text-2xl font-black mb-2">通話を終了しました</h1>
+        <h1 className="text-2xl font-black mb-2">{t('通話を終了しました', 'The call has ended')}</h1>
         <p className="text-sm text-gray-400 mb-8 max-w-sm">
-          このタブを閉じるか、SmiRingConnectのトップページに戻ることができます。
+          {t('このタブを閉じるか、SmiRingConnectのトップページに戻ることができます。', 'You can close this tab or go back to the SmiRing Connect home page.')}
         </p>
         <div className="flex gap-3">
           <button
             onClick={handleCloseWindow}
             className="px-6 py-3 bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-sky-900/30 transition-all active:scale-95"
           >
-            タブを閉じる
+            {t('タブを閉じる', 'Close tab')}
           </button>
           <button
             onClick={() => navigate(postCallPath)}
             className="px-6 py-3 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-sm rounded-xl border border-gray-700 transition-all active:scale-95"
           >
-            ルーム一覧に戻る
+            {t('ルーム一覧に戻る', 'Back to rooms')}
           </button>
         </div>
       </div>
@@ -4298,20 +4342,20 @@ export default function CallRoomPage({
         <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mb-4">
           <AlertTriangle className="w-8 h-8 text-rose-500" />
         </div>
-        <h1 className="text-2xl font-black mb-2">接続できませんでした</h1>
+        <h1 className="text-2xl font-black mb-2">{t('接続できませんでした', "Couldn't connect")}</h1>
         <p className="text-sm text-gray-400 mb-8 max-w-md">{errorMsg}</p>
         <div className="flex gap-3">
           <button
             onClick={() => window.location.reload()}
             className="px-6 py-3 bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-sky-900/30 transition-all active:scale-95"
           >
-            再試行
+            {t('再試行', 'Try again')}
           </button>
           <button
             onClick={() => navigate(postCallPath)}
             className="px-6 py-3 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-sm rounded-xl border border-gray-700 transition-all active:scale-95"
           >
-            戻る
+            {t('戻る', 'Back')}
           </button>
         </div>
       </div>
@@ -4327,9 +4371,12 @@ export default function CallRoomPage({
     const statusMessage = !anonymousInvite
       ? undefined
       : stage === 'connecting'
-        ? '入室をリクエストしています...'
+        ? t('入室をリクエストしています...', 'Requesting to join...')
         : stage === 'waiting'
-          ? 'ホストの承認をお待ちください。この画面でカメラ・マイク・背景を調整できます。'
+          ? t(
+            'ホストの承認をお待ちください。この画面でカメラ・マイク・背景を調整できます。',
+            'Waiting for the host to let you in. You can adjust your camera, microphone and background on this screen.',
+          )
           : undefined;
 
     return (
@@ -4342,7 +4389,7 @@ export default function CallRoomPage({
         roomTitleOverride={anonymousInvite?.roomTitle}
         statusMessage={statusMessage}
         submitDisabled={stage !== 'prejoin'}
-        submitDisabledLabel={stage === 'connecting' ? 'リクエスト送信中...' : '承認待ち...'}
+        submitDisabledLabel={stage === 'connecting' ? t('リクエスト送信中...', 'Sending request...') : t('承認待ち...', 'Waiting for approval...')}
       />
     );
   }
@@ -4351,7 +4398,7 @@ export default function CallRoomPage({
     return (
       <div className="h-dvh w-screen bg-[#0f1115] flex flex-col items-center justify-center gap-4 text-white">
         <Loader2 className="w-10 h-10 animate-spin text-sky-500" />
-        <p className="font-bold text-sm text-gray-300">ルームに接続しています...</p>
+        <p className="font-bold text-sm text-gray-300">{t('ルームに接続しています...', 'Connecting to the room...')}</p>
       </div>
     );
   }

@@ -11,6 +11,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../../lib/locale';
 
 interface ChatRichEditorProps {
   onSend: (html: string, plainText: string) => void;
@@ -33,12 +34,14 @@ export const chatContentStyles =
 
 export default function ChatRichEditor({
   onSend,
-  placeholder = 'メッセージを送信...',
+  placeholder: placeholderProp,
   disabled = false,
   initialContent = '',
   onCancel,
   submitLabel,
 }: ChatRichEditorProps) {
+  const t = useT();
+  const placeholder = placeholderProp ?? t('メッセージを送信...', 'Send a message...');
   const [, setForceUpdate] = useState(0);
   const [isEmpty, setIsEmpty] = useState(!initialContent.trim());
   const onSendRef = useRef(onSend);
@@ -153,7 +156,7 @@ export default function ChatRichEditor({
                 ? 'bg-sky-500 text-white font-bold shadow-xs'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
             }`}
-            title="太字 (Cmd/Ctrl + B)"
+            title={t('太字 (Cmd/Ctrl + B)', 'Bold (Cmd/Ctrl + B)')}
           >
             <Bold className="w-3.5 h-3.5" />
           </button>
@@ -169,7 +172,7 @@ export default function ChatRichEditor({
                 ? 'bg-sky-500 text-white font-bold shadow-xs'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
             }`}
-            title="斜体 (Cmd/Ctrl + I)"
+            title={t('斜体 (Cmd/Ctrl + I)', 'Italic (Cmd/Ctrl + I)')}
           >
             <Italic className="w-3.5 h-3.5" />
           </button>
@@ -185,7 +188,7 @@ export default function ChatRichEditor({
                 ? 'bg-sky-500 text-white font-bold shadow-xs'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
             }`}
-            title="見出し"
+            title={t('見出し', 'Heading')}
           >
             <Heading3 className="w-3.5 h-3.5" />
           </button>
@@ -203,7 +206,7 @@ export default function ChatRichEditor({
                 ? 'bg-sky-500 text-white font-bold shadow-xs'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
             }`}
-            title="箇条書きリスト"
+            title={t('箇条書きリスト', 'Bulleted list')}
           >
             <List className="w-3.5 h-3.5" />
           </button>
@@ -219,7 +222,7 @@ export default function ChatRichEditor({
                 ? 'bg-sky-500 text-white font-bold shadow-xs'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
             }`}
-            title="番号付きリスト"
+            title={t('番号付きリスト', 'Numbered list')}
           >
             <ListOrdered className="w-3.5 h-3.5" />
           </button>
@@ -235,7 +238,7 @@ export default function ChatRichEditor({
                 ? 'bg-sky-500 text-white font-bold shadow-xs'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
             }`}
-            title="インラインコード"
+            title={t('インラインコード', 'Inline code')}
           >
             <Code className="w-3.5 h-3.5" />
           </button>
@@ -249,12 +252,12 @@ export default function ChatRichEditor({
               onClick={onCancel}
               className="px-2.5 py-1 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 rounded-lg transition-colors font-medium"
             >
-              キャンセル
+              {t('キャンセル', 'Cancel')}
             </button>
           )}
           {!onCancel && (
             <span className="hidden sm:inline text-[9px] text-gray-500">
-              Shift+Enterで改行
+              {t('Shift+Enterで改行', 'Shift+Enter for a new line')}
             </span>
           )}
           <button
@@ -264,7 +267,7 @@ export default function ChatRichEditor({
             className={`flex items-center gap-1 bg-sky-500 hover:bg-sky-400 disabled:opacity-30 disabled:hover:bg-sky-500 text-white rounded-lg shadow-sm transition-all active:scale-95 ${
               submitLabel ? 'px-3 py-1 text-xs font-semibold' : 'p-1.5'
             }`}
-            title={submitLabel || '送信 (Enter)'}
+            title={submitLabel || t('送信 (Enter)', 'Send (Enter)')}
           >
             {submitLabel ? (
               <span>{submitLabel}</span>

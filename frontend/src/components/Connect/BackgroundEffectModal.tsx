@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import BackgroundControls from '../../pages/Connect/BackgroundControls';
 import type { BackgroundEffectState } from '../../pages/Connect/useBackgroundEffect';
+import { useT } from '../../lib/locale';
 
 interface BackgroundEffectModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface BackgroundEffectModalProps {
 
 /** Standalone popup for the background picker, opened from the camera menu's summary row. */
 export default function BackgroundEffectModal({ isOpen, onClose, state }: BackgroundEffectModalProps) {
+  const t = useT();
   useEffect(() => {
     if (!isOpen) return;
 
@@ -45,7 +47,7 @@ export default function BackgroundEffectModal({ isOpen, onClose, state }: Backgr
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
-          title="閉じる"
+          title={t('閉じる', 'Close')}
         >
           <X className="w-4 h-4" />
         </button>

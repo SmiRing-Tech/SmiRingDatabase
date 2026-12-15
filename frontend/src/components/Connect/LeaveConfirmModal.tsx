@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { PhoneOff, X, Loader2 } from 'lucide-react';
+import { useT } from '../../lib/locale';
 
 interface LeaveConfirmModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export default function LeaveConfirmModal({
   onClose,
   onConfirm,
 }: LeaveConfirmModalProps) {
+  const t = useT();
   useEffect(() => {
     if (!isOpen) return;
 
@@ -53,7 +55,7 @@ export default function LeaveConfirmModal({
           }}
           disabled={loading}
           className="absolute top-4 right-4 p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-gray-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
-          title="閉じる"
+          title={t('閉じる', 'Close')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -66,10 +68,13 @@ export default function LeaveConfirmModal({
         {/* Text Details */}
         <div className="space-y-1.5">
           <h3 className="text-lg font-black tracking-tight text-gray-100">
-            通話を終了しますか？
+            {t('通話を終了しますか？', 'Leave the call?')}
           </h3>
           <p className="text-xs text-gray-400 leading-relaxed max-w-[260px] mx-auto">
-            ルームから退出します。再度通話に参加する場合はルームコードから入り直してください。
+            {t(
+              'ルームから退出します。再度通話に参加する場合はルームコードから入り直してください。',
+              'You will leave the room. To join the call again, rejoin using the room code or your invite link.',
+            )}
           </p>
         </div>
 
@@ -83,7 +88,7 @@ export default function LeaveConfirmModal({
             }}
             className="flex-1 py-2.5 px-4 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-gray-300 hover:text-white font-bold text-xs rounded-xl border border-gray-700 transition-all active:scale-95"
           >
-            キャンセル
+            {t('キャンセル', 'Cancel')}
           </button>
           <button
             type="button"
@@ -94,12 +99,12 @@ export default function LeaveConfirmModal({
             {loading ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>確認中...</span>
+                <span>{t('確認中...', 'Checking...')}</span>
               </>
             ) : (
               <>
                 <PhoneOff className="w-3.5 h-3.5" />
-                <span>退出する</span>
+                <span>{t('退出する', 'Leave')}</span>
               </>
             )}
           </button>

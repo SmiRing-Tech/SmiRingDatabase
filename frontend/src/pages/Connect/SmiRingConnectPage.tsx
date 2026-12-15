@@ -21,6 +21,7 @@ import { isMobileDevice, readStoredChoice } from './backgroundLibrary';
 import { apiClient } from '../../lib/apiClient';
 import { usePermission } from '../../hooks/usePermission';
 import { useAuth } from '../../context/AuthContext';
+import { withLocale, type Locale } from '../../lib/locale';
 import CreateFixedMeetingModal from '../../components/Connect/CreateFixedMeetingModal';
 import CreateExternalMeetingModal, {
   type CreatedExternalMeeting,
@@ -45,8 +46,8 @@ interface ConnectRoom {
   invite_token?: string | null;
 }
 
-function inviteUrlFor(token: string): string {
-  return `${window.location.origin}/j/${token}`;
+function inviteUrlFor(token: string, locale: Locale = 'ja'): string {
+  return withLocale(`${window.location.origin}/j/${token}`, locale);
 }
 
 function formatDateTime(iso: string): string {
@@ -170,10 +171,10 @@ export default function SmiRingConnectPage() {
     }
   };
 
-  const copyInviteUrl = async (token: string) => {
+  const copyInviteUrl = async (token: string, locale: Locale = 'ja') => {
     try {
-      await navigator.clipboard.writeText(inviteUrlFor(token));
-      setCopiedId(`invite:${token}`);
+      await navigator.clipboard.writeText(inviteUrlFor(token, locale));
+      setCopiedId(locale === 'en' ? `invite-en:${token}` : `invite:${token}`);
       setTimeout(() => setCopiedId(null), 1500);
     } catch {
       /* ignore clipboard errors */
@@ -230,6 +231,7 @@ export default function SmiRingConnectPage() {
 
         <div className="flex items-center gap-1.5 flex-wrap">
           {room.meeting_type === 'external' && room.invite_token ? (
+            <>
             <button
               type="button"
               onClick={() => copyInviteUrl(room.invite_token!)}
@@ -244,6 +246,21 @@ export default function SmiRingConnectPage() {
                 <Copy className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => copyInviteUrl(room.invite_token!, 'en')}
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono text-gray-600 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 hover:border-blue-200 px-2.5 py-1 rounded-lg transition-colors group cursor-pointer active:scale-95"
+              title="英語表示の外部共有URLをコピー"
+            >
+              <Link2 className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
+              <span>外部共有URL (EN)</span>
+              {copiedId === `invite-en:${room.invite_token}` ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
+              )}
+            </button>
+            </>
           ) : (
             <button
               type="button"

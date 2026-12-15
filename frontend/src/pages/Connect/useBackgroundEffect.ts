@@ -19,6 +19,7 @@ import {
 import { BlankFrameProcessor } from '../../lib/video/BlankFrameProcessor';
 import { WorkerBackgroundProcessor } from '../../lib/video/WorkerBackgroundProcessor';
 import { diagEvent, diagState } from '../../lib/connectDiagnostics';
+import { useT } from '../../lib/locale';
 import {
   useBackgroundLibrary,
   readStoredChoice,
@@ -28,6 +29,7 @@ import {
   isMobileDevice,
   qualityWithinLoadDeadline,
   HIGH_MODEL_FALLBACK_MESSAGE,
+  HIGH_MODEL_FALLBACK_MESSAGE_EN,
   type BackgroundMode,
 } from './backgroundLibrary';
 
@@ -47,6 +49,7 @@ export { PRESETS } from './backgroundLibrary';
  * shared with the pre-join preview so the two cannot drift apart.
  */
 export function useBackgroundEffect(isGuest = false) {
+  const t = useT();
   const { localParticipant } = useLocalParticipant();
   const processorRef = useRef<BackgroundProcessor | null>(null);
   // Guards the automatic high -> balanced fallback (see handlePerfSlow) so
@@ -129,12 +132,12 @@ export function useBackgroundEffect(isGuest = false) {
       autoDowngradedRef.current = true;
       diagEvent('background-auto-downgrade', { ...measure });
       void setQualityRef.current?.('balanced', { auto: true }).then((ok) => {
-        if (ok) setError('処理が重かったため、背景エフェクトを標準画質に切り替えました。');
+        if (ok) setError(t('処理が重かったため、背景エフェクトを標準画質に切り替えました。', 'Background effect switched to standard quality because processing was too heavy.'));
       });
       return;
     }
     diagEvent('background-slow', { quality: processorQuality, ...measure });
-  }, []);
+  }, [t]);
 
   /**
    * The worker pipeline broke mid-call (see WorkerBackgroundProcessor's onPipelineFailure): its
@@ -155,8 +158,8 @@ export function useBackgroundEffect(isGuest = false) {
   const handleHighModelFallback = useCallback((fallbackMode: BackgroundMode, fallbackImageId: string | undefined) => {
     writeStoredChoice({ mode: fallbackMode, imageId: fallbackImageId, quality: 'balanced' });
     setQualityState('balanced');
-    setError(HIGH_MODEL_FALLBACK_MESSAGE);
-  }, []);
+    setError(t(HIGH_MODEL_FALLBACK_MESSAGE, HIGH_MODEL_FALLBACK_MESSAGE_EN));
+  }, [t]);
 
   /**
    * Brings the camera track in line with the requested effect. Reuses the running
@@ -185,7 +188,7 @@ export function useBackgroundEffect(isGuest = false) {
 
       const imageUrl = nextMode === 'image' ? imageUrlFor(nextImageId) : undefined;
       if (nextMode === 'image' && !imageUrl) {
-        throw new Error('選択した背景画像が見つかりませんでした。');
+        throw new Error(t('選択した背景画像が見つかりませんでした。', 'The selected background image could not be found.'));
       }
 
       // Get the 'high' model into memory (or give up on it) *before* touching whatever is
@@ -281,7 +284,7 @@ export function useBackgroundEffect(isGuest = false) {
       processorRef.current = processor;
       return effectiveQuality;
     },
-    [getCameraTrack, imageUrlFor, handlePerfSlow, handleHighModelFallback, handlePipelineFailure],
+    [getCameraTrack, imageUrlFor, handlePerfSlow, handleHighModelFallback, handlePipelineFailure, t],
   );
 
   const commit = useCallback(
@@ -298,12 +301,12 @@ export function useBackgroundEffect(isGuest = false) {
         writeStoredChoice({ mode: nextMode, imageId: nextImageId, quality: applied });
       } catch (e) {
         console.error('[Connect] failed to apply background effect:', e);
-        setError(e instanceof Error ? e.message : '背景の適用に失敗しました');
+        setError(e instanceof Error ? e.message : t('背景の適用に失敗しました', 'Could not apply the background'));
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, mode, imageId, quality],
+    [applyEffect, mode, imageId, quality, t],
   );
 
   // The camera track may be published after this mounts (joined with the
@@ -337,12 +340,12 @@ export function useBackgroundEffect(isGuest = false) {
         writeStoredChoice({ mode: 'image', imageId: uploaded.id, quality: applied });
       } catch (e) {
         console.error('[Connect] background upload failed:', e);
-        setError(e instanceof Error ? e.message : 'アップロードに失敗しました');
+        setError(e instanceof Error ? e.message : t('アップロードに失敗しました', 'Upload failed'));
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, uploadBackground, quality],
+    [applyEffect, uploadBackground, quality, t],
   );
 
   const handleDelete = useCallback(
@@ -360,12 +363,12 @@ export function useBackgroundEffect(isGuest = false) {
         }
       } catch (e) {
         console.error('[Connect] background delete failed:', e);
-        setError(e instanceof Error ? e.message : '削除に失敗しました');
+        setError(e instanceof Error ? e.message : t('削除に失敗しました', 'Delete failed'));
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, deleteBackground, imageId, quality],
+    [applyEffect, deleteBackground, imageId, quality, t],
   );
 
   /**
@@ -393,13 +396,13 @@ export function useBackgroundEffect(isGuest = false) {
         return applied === nextQuality;
       } catch (e) {
         console.error('[Connect] failed to change segmentation quality:', e);
-        setError(e instanceof Error ? e.message : '画質の変更に失敗しました');
+        setError(e instanceof Error ? e.message : t('画質の変更に失敗しました', 'Could not change the quality'));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [applyEffect, mode, imageId],
+    [applyEffect, mode, imageId, t],
   );
 
   useEffect(() => {

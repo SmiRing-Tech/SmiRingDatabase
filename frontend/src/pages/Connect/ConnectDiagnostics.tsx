@@ -11,6 +11,7 @@ import {
   writeVideoCodecPreference,
   type VideoCodecPreference,
 } from '../../lib/videoCodecPreference';
+import { useT } from '../../lib/locale';
 
 /**
  * UI for the in-call diagnostics recorder (lib/connectDiagnostics): a "通話の診断" row in the
@@ -60,6 +61,7 @@ async function republishCamera(localParticipant: LocalParticipant, codec: VideoC
 }
 
 function useCodecSwitch() {
+  const t = useT();
   const { localParticipant, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
   const [codec, setCodec] = useState<VideoCodecPreference | undefined>(() => readVideoCodecPreference());
   const [busy, setBusy] = useState(false);
@@ -83,14 +85,14 @@ function useCodecSwitch() {
         if (isCameraEnabled && cameraBefore !== cameraAfter) await republishCamera(localParticipant, cameraAfter);
       } catch (e) {
         console.error('[Connect] camera codec switch failed:', e);
-        setError('この方式に切り替えられなかったため、標準の方式に戻しました。');
+        setError(t('この方式に切り替えられなかったため、標準の方式に戻しました。', 'Could not switch to this mode, so it was set back to the standard one.'));
         writeVideoCodecPreference(undefined);
         setCodec(undefined);
       } finally {
         setBusy(false);
       }
     },
-    [busy, codec, localParticipant, isCameraEnabled],
+    [busy, codec, localParticipant, isCameraEnabled, t],
   );
 
   return { codec, select, busy, error, isCameraEnabled, isScreenShareEnabled };
@@ -156,24 +158,28 @@ export function DiagnosticsDialog({
   setNoiseCancelEnabled: (value: boolean) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const elapsed = useElapsed(controller.startedAt);
   const codecSwitch = useCodecSwitch();
 
   return (
     <ModalShell onClose={onClose}>
-      <ModalHeader title="通話の診断" onClose={onClose} />
+      <ModalHeader title={t('通話の診断', 'Call diagnostics')} onClose={onClose} />
 
       {!controller.recording ? (
         <>
           <p className="text-xs leading-relaxed text-gray-300">
-            通話が重い・音が遅れる・画面が固まるといった原因を調べるために、この通話中のパソコンの動作状況（通信の速さや処理の重さなど）を記録します。
+            {t(
+              '通話が重い・音が遅れる・画面が固まるといった原因を調べるために、この通話中のパソコンの動作状況（通信の速さや処理の重さなど）を記録します。',
+              'To find out why a call feels slow, laggy or frozen, this records how your device is performing during the call (connection speed, processing load and so on).',
+            )}
             <br />
-            <span className="text-gray-400">声や映像そのものは記録されません。</span>
+            <span className="text-gray-400">{t('声や映像そのものは記録されません。', 'Your voice and video themselves are not recorded.')}</span>
           </p>
           <ol className="text-xs leading-relaxed text-gray-300 list-decimal pl-5 space-y-1">
-            <li>「記録を開始」を押す</li>
-            <li>そのまま普段どおり通話する（重くなったら、そのまま続けてください）</li>
-            <li>最後に「停止して送信」を押し、表示される診断IDを担当者に送る</li>
+            <li>{t('「記録を開始」を押す', 'Press "Start recording"')}</li>
+            <li>{t('そのまま普段どおり通話する（重くなったら、そのまま続けてください）', 'Keep using the call as usual (if it gets slow, just carry on)')}</li>
+            <li>{t('最後に「停止して送信」を押し、表示される診断IDを担当者に送る', 'At the end, press "Stop and send" and pass the diagnostic ID shown to the person in charge')}</li>
           </ol>
           <button
             onClick={() => {
@@ -182,46 +188,47 @@ export function DiagnosticsDialog({
             }}
             className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-bold transition-colors"
           >
-            記録を開始
+            {t('記録を開始', 'Start recording')}
           </button>
         </>
       ) : (
         <>
           <div className="flex items-center gap-2 text-sm font-bold">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-            <span>記録中</span>
+            <span>{t('記録中', 'Recording')}</span>
             <span className="tabular-nums text-gray-300">{elapsed}</span>
           </div>
 
           <div className="space-y-3 border-t border-gray-800 pt-3">
-            <p className="text-[11px] font-bold text-gray-400">比較テスト（担当者に頼まれたときだけ切り替えてください）</p>
+            <p className="text-[11px] font-bold text-gray-400">{t('比較テスト（担当者に頼まれたときだけ切り替えてください）', 'Comparison test (only change these if the person in charge asks you to)')}</p>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-gray-200">ノイズキャンセリング</p>
-                <p className="text-[10px] text-gray-400">マイクメニューのものと同じスイッチです</p>
+                <p className="text-xs font-bold text-gray-200">{t('ノイズキャンセリング', 'Noise cancellation')}</p>
+                <p className="text-[10px] text-gray-400">{t('マイクメニューのものと同じスイッチです', 'Same switch as in the microphone menu')}</p>
               </div>
               <Toggle on={noiseCancelEnabled} onClick={() => setNoiseCancelEnabled(!noiseCancelEnabled)} />
             </div>
 
             <div className="space-y-1.5">
               <div>
-                <p className="text-xs font-bold text-gray-200">映像の送信方式</p>
+                <p className="text-xs font-bold text-gray-200">{t('映像の送信方式', 'Video sending mode')}</p>
                 <p className="text-[10px] text-gray-400">
-                  切り替えると、あなたのカメラ映像が一瞬止まります。
-                  {codecSwitch.isScreenShareEnabled && '画面共有には、次に共有を始めたときから反映されます。'}
+                  {t('切り替えると、あなたのカメラ映像が一瞬止まります。', 'Your camera video will freeze briefly when you switch.')}
+                  {codecSwitch.isScreenShareEnabled &&
+                    ` ${t('画面共有には、次に共有を始めたときから反映されます。', 'For screen sharing, it takes effect the next time you start sharing.')}`}
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {([
-                  { value: undefined, label: '標準（VP8）' },
+                  { value: undefined, label: t('標準（VP8）', 'Standard (VP8)') },
                   { value: 'h264', label: 'H.264' },
-                  { value: 'av1', label: 'AV1（画面共有のみ）' },
+                  { value: 'av1', label: t('AV1（画面共有のみ）', 'AV1 (screen share only)') },
                 ] as const).map((option) => {
                   const selected = codecSwitch.codec === option.value;
                   return (
                     <button
-                      key={option.label}
+                      key={option.value ?? 'default'}
                       onClick={() => void codecSwitch.select(option.value)}
                       disabled={codecSwitch.busy || (!codecSwitch.isCameraEnabled && option.value !== 'av1')}
                       className={`py-2 rounded-xl text-xs font-bold border transition-colors disabled:opacity-50 ${
@@ -236,7 +243,7 @@ export function DiagnosticsDialog({
                 })}
               </div>
               {!codecSwitch.isCameraEnabled && (
-                <p className="text-[10px] text-amber-300">カメラをONにすると切り替えられます。</p>
+                <p className="text-[10px] text-amber-300">{t('カメラをONにすると切り替えられます。', 'Turn your camera on to switch.')}</p>
               )}
               {codecSwitch.error && <p className="text-[10px] text-rose-300">{codecSwitch.error}</p>}
             </div>
@@ -249,10 +256,10 @@ export function DiagnosticsDialog({
             }}
             className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold transition-colors"
           >
-            停止して送信
+            {t('停止して送信', 'Stop and send')}
           </button>
           <p className="text-[10px] text-gray-500 text-center">
-            通話から退出する前に「停止して送信」を押してください。
+            {t('通話から退出する前に「停止して送信」を押してください。', 'Press "Stop and send" before leaving the call.')}
           </p>
         </>
       )}
@@ -262,26 +269,27 @@ export function DiagnosticsDialog({
 
 /** Upload progress / result. Rendered whenever the controller isn't idle. */
 export function DiagnosticsResultDialog({ controller }: { controller: DiagnosticsController }) {
+  const t = useT();
   const { phase, dismissResult } = controller;
   const [copiedAgain, setCopiedAgain] = useState(false);
   if (phase.kind === 'idle') return null;
 
   return (
     <ModalShell onClose={phase.kind === 'uploading' ? () => {} : dismissResult}>
-      <ModalHeader title="通話の診断" onClose={phase.kind === 'uploading' ? () => {} : dismissResult} />
+      <ModalHeader title={t('通話の診断', 'Call diagnostics')} onClose={phase.kind === 'uploading' ? () => {} : dismissResult} />
 
       {phase.kind === 'uploading' && (
         <div className="flex items-center gap-2 text-sm text-gray-300">
           <Loader2 className="w-4 h-4 animate-spin" />
-          <span>記録を送信しています…</span>
+          <span>{t('記録を送信しています…', 'Sending the recording...')}</span>
         </div>
       )}
 
       {phase.kind === 'done' && (
         <>
-          <p className="text-xs text-gray-300">送信が完了しました。下の診断IDを担当者に送ってください。</p>
+          <p className="text-xs text-gray-300">{t('送信が完了しました。下の診断IDを担当者に送ってください。', 'Sent. Please pass the diagnostic ID below to the person in charge.')}</p>
           <div className="rounded-xl bg-gray-800 border border-gray-700 px-4 py-3 text-center">
-            <p className="text-[10px] text-gray-400">診断ID</p>
+            <p className="text-[10px] text-gray-400">{t('診断ID', 'Diagnostic ID')}</p>
             <p className="text-lg font-bold tracking-wider tabular-nums select-all">{phase.id}</p>
           </div>
           <button
@@ -289,7 +297,7 @@ export function DiagnosticsResultDialog({ controller }: { controller: Diagnostic
             className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-bold transition-colors flex items-center justify-center gap-2"
           >
             {phase.copied || copiedAgain ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            <span>{phase.copied || copiedAgain ? 'コピーしました（もう一度コピー）' : '診断IDをコピー'}</span>
+            <span>{phase.copied || copiedAgain ? t('コピーしました（もう一度コピー）', 'Copied (copy again)') : t('診断IDをコピー', 'Copy diagnostic ID')}</span>
           </button>
         </>
       )}
@@ -297,7 +305,10 @@ export function DiagnosticsResultDialog({ controller }: { controller: Diagnostic
       {phase.kind === 'failed' && (
         <>
           <p className="text-xs leading-relaxed text-gray-300">
-            送信できませんでした。お手数ですが、下のボタンで記録をファイルとして保存し、そのファイルを担当者に送ってください。
+            {t(
+              '送信できませんでした。お手数ですが、下のボタンで記録をファイルとして保存し、そのファイルを担当者に送ってください。',
+              'Sending failed. Please use the button below to save the recording as a file and send that file to the person in charge.',
+            )}
           </p>
           <p className="text-[10px] text-gray-500 break-all">{phase.message}</p>
           <button
@@ -305,7 +316,7 @@ export function DiagnosticsResultDialog({ controller }: { controller: Diagnostic
             className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-bold transition-colors flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4" />
-            <span>ファイルを保存</span>
+            <span>{t('ファイルを保存', 'Save file')}</span>
           </button>
         </>
       )}
@@ -321,6 +332,7 @@ export function DiagnosticsRecordingPill({
   controller: DiagnosticsController;
   onOpen: () => void;
 }) {
+  const t = useT();
   const elapsed = useElapsed(controller.startedAt);
   if (!controller.recording) return null;
   return (
@@ -329,7 +341,7 @@ export function DiagnosticsRecordingPill({
       className="absolute top-4 left-4 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-950/85 border border-rose-500/50 backdrop-blur-md text-xs font-bold text-white shadow-xl hover:bg-gray-900"
     >
       <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-      <span>診断を記録中</span>
+      <span>{t('診断を記録中', 'Recording diagnostics')}</span>
       <span className="tabular-nums text-gray-300">{elapsed}</span>
     </button>
   );
@@ -337,13 +349,14 @@ export function DiagnosticsRecordingPill({
 
 /** Row for the control bar's "その他" menu. */
 export function DiagnosticsMenuItem({ recording, onClick }: { recording: boolean; onClick: () => void }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-200 hover:bg-gray-800 transition-colors"
     >
       <Activity className={`w-4 h-4 ${recording ? 'text-rose-400' : 'text-sky-400'}`} />
-      <span>{recording ? '通話の診断（記録中）' : '通話の診断'}</span>
+      <span>{recording ? t('通話の診断（記録中）', 'Call diagnostics (recording)') : t('通話の診断', 'Call diagnostics')}</span>
     </button>
   );
 }

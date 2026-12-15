@@ -6,6 +6,7 @@ import { usePreJoinBackground } from '../../pages/Connect/usePreJoinBackground';
 import { warmupGtcrnModel } from '../../lib/audio/gtcrn/GtcrnNoiseCancelTrack';
 import { AUDIO_CAPTURE_CONSTRAINTS, VIDEO_CAPTURE_CONSTRAINTS } from './captureConstraints';
 import { useMicLevel, playSpeakerTestTone } from './audioTest';
+import { useT } from '../../lib/locale';
 import { bufferPrejoinMicEvent, startMicWatchdog, type MicWatchdogStatus } from '../../lib/audio/micWatchdog';
 import {
   isContinuityDevice,
@@ -76,7 +77,7 @@ interface PreJoinScreenProps {
 export default function PreJoinScreen({
   defaultUsername,
   avatarUrl,
-  joinLabel = 'このルームに参加',
+  joinLabel,
   requireUsername = false,
   isGuest = false,
   submitDisabled = false,
@@ -84,10 +85,17 @@ export default function PreJoinScreen({
   onSubmit,
   onError,
 }: PreJoinScreenProps) {
+  const t = useT();
+  const joinText = joinLabel ?? t('このルームに参加', 'Join this room');
   const onErrorRef = useRef(onError);
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
+  // Read from inside the capture effect below, which must run once only.
+  const startFailedMessageRef = useRef('');
+  useEffect(() => {
+    startFailedMessageRef.current = t('カメラ・マイクを起動できませんでした', 'Could not start your camera and microphone');
+  }, [t]);
 
   const [videoTrack, setVideoTrack] = useState<LocalVideoTrack | null>(null);
   const [audioTrack, setAudioTrack] = useState<LocalAudioTrack | null>(null);
@@ -121,9 +129,9 @@ export default function PreJoinScreen({
           video: VIDEO_CAPTURE_CONSTRAINTS as any,
           audio: AUDIO_CAPTURE_CONSTRAINTS,
         });
-        for (const t of tracks) {
-          if (t.kind === Track.Kind.Video) localVideo = t as LocalVideoTrack;
-          if (t.kind === Track.Kind.Audio) localAudio = t as LocalAudioTrack;
+        for (const track of tracks) {
+          if (track.kind === Track.Kind.Video) localVideo = track as LocalVideoTrack;
+          if (track.kind === Track.Kind.Audio) localAudio = track as LocalAudioTrack;
         }
         // OS の既定が iPhone/iPad（連係カメラ）だった場合は、iPhone/iPad 以外に切り替えてから使う。
         // 失敗しても既定のまま使えるので、プレビューは止めない（continuityDevices.ts 参照）。
@@ -151,7 +159,7 @@ export default function PreJoinScreen({
           console.warn('[Connect] Failed to switch away from iPhone/iPad device:', e);
         }
         if (cancelled) {
-          tracks.forEach((t) => t.stop());
+          tracks.forEach((track) => track.stop());
           return;
         }
         setVideoTrack(localVideo);
@@ -161,7 +169,7 @@ export default function PreJoinScreen({
       } catch (e) {
         if (!cancelled) {
           onErrorRef.current(
-            e instanceof Error ? e : new Error('カメラ・マイクを起動できませんでした'),
+            e instanceof Error ? e : new Error(startFailedMessageRef.current),
           );
         }
       }
@@ -356,7 +364,7 @@ export default function PreJoinScreen({
   const handleJoin = useCallback(() => {
     const trimmed = username.trim();
     if (requireUsername && !trimmed) {
-      setNameError('表示名を入力してください');
+      setNameError(t('表示名を入力してください', 'Please enter your display name'));
       return;
     }
     hasSubmittedRef.current = true;
@@ -384,6 +392,7 @@ export default function PreJoinScreen({
     audioOutputDeviceId,
     videoTrack,
     audioTrack,
+    t,
   ]);
 
   // Block preview until videoTrack/audioTrack exist AND the background effect has
@@ -413,10 +422,10 @@ export default function PreJoinScreen({
             <Loader2 className="w-8 h-8 animate-spin text-sky-500" />
             <p className="text-xs font-semibold">
               {!isVideoReady && !isAudioReady
-                ? 'カメラとマイクを準備しています...'
+                ? t('カメラとマイクを準備しています...', 'Getting your camera and microphone ready...')
                 : !isVideoReady
-                  ? 'カメラを準備しています...'
-                  : 'マイクを準備しています...'}
+                  ? t('カメラを準備しています...', 'Getting your camera ready...')
+                  : t('マイクを準備しています...', 'Getting your microphone ready...')}
             </p>
           </div>
         )}
@@ -445,7 +454,7 @@ export default function PreJoinScreen({
                   ? 'bg-white/15 hover:bg-white/25 text-white'
                   : 'bg-rose-500/90 hover:bg-rose-500 text-white'
               }`}
-              title={audioEnabled ? 'マイクをオフ' : 'マイクをオン'}
+              title={audioEnabled ? t('マイクをオフ', 'Turn off microphone') : t('マイクをオン', 'Turn on microphone')}
             >
               {audioEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
             </button>
@@ -457,7 +466,7 @@ export default function PreJoinScreen({
                   ? 'bg-white/15 hover:bg-white/25 text-white'
                   : 'bg-rose-500/90 hover:bg-rose-500 text-white'
               }`}
-              title={videoEnabled ? 'カメラをオフ' : 'カメラをオン'}
+              title={videoEnabled ? t('カメラをオフ', 'Turn off camera') : t('カメラをオン', 'Turn on camera')}
             >
               {videoEnabled ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
             </button>
@@ -467,7 +476,7 @@ export default function PreJoinScreen({
 
       <div className="max-w-[480px] mx-auto mt-4 px-1 space-y-3">
         <div>
-          <label className="block text-xs font-bold text-gray-500 mb-1.5">表示名</label>
+          <label className="block text-xs font-bold text-gray-500 mb-1.5">{t('表示名', 'Display name')}</label>
           <input
             type="text"
             name="smiring_connect_display_name_no_autofill"
@@ -484,7 +493,7 @@ export default function PreJoinScreen({
                 ? 'border-rose-300 focus:ring-rose-100 focus:border-rose-400'
                 : 'border-slate-200 focus:ring-sky-200 focus:border-sky-300'
             }`}
-            placeholder="表示名を入力"
+            placeholder={t('表示名を入力', 'Enter your display name')}
           />
           {nameError && <p className="mt-1.5 text-xs font-bold text-rose-500">{nameError}</p>}
           {isCustomName && defaultUsername && (
@@ -494,7 +503,7 @@ export default function PreJoinScreen({
               className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>デフォルト（{defaultUsername}）に戻す</span>
+              <span>{t(`デフォルト（${defaultUsername}）に戻す`, `Reset to default (${defaultUsername})`)}</span>
             </button>
           )}
         </div>
@@ -509,7 +518,7 @@ export default function PreJoinScreen({
               >
                 {videoDevices.map((d) => (
                   <option key={d.deviceId} value={d.deviceId}>
-                    {d.label || 'カメラ'}
+                    {d.label || t('カメラ', 'Camera')}
                   </option>
                 ))}
               </select>
@@ -523,7 +532,7 @@ export default function PreJoinScreen({
                 >
                   {audioDevices.map((d) => (
                     <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || 'マイク'}
+                      {d.label || t('マイク', 'Microphone')}
                     </option>
                   ))}
                 </select>
@@ -535,11 +544,14 @@ export default function PreJoinScreen({
                   />
                 </div>
                 {micStatus === 'healing' && (
-                  <p className="text-[11px] font-semibold text-slate-500">マイクを再接続しています...</p>
+                  <p className="text-[11px] font-semibold text-slate-500">{t('マイクを再接続しています...', 'Reconnecting your microphone...')}</p>
                 )}
                 {micStatus === 'failed' && (
                   <p className="text-[11px] font-semibold text-amber-600">
-                    マイクから音が届いていません。OSのマイク設定（許可・入力音量）を確認するか、別のマイクを選んでください。
+                    {t(
+                      'マイクから音が届いていません。OSのマイク設定（許可・入力音量）を確認するか、別のマイクを選んでください。',
+                      'No sound is coming from your microphone. Check your system microphone settings (permission and input volume), or pick a different microphone.',
+                    )}
                   </p>
                 )}
               </div>
@@ -555,7 +567,7 @@ export default function PreJoinScreen({
           >
             {audioOutputDevices.map((d) => (
               <option key={d.deviceId} value={d.deviceId}>
-                {d.label || 'スピーカー'}
+                {d.label || t('スピーカー', 'Speaker')}
               </option>
             ))}
           </select>
@@ -569,7 +581,7 @@ export default function PreJoinScreen({
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-50 hover:bg-slate-100 disabled:opacity-50 text-gray-600 border border-slate-200 font-bold text-xs rounded-xl transition-all active:scale-95"
           >
             <Volume2 className={`w-3.5 h-3.5 ${testingSpeaker ? 'animate-pulse text-sky-500' : ''}`} />
-            <span>{testingSpeaker ? '再生中...' : 'スピーカーをテスト'}</span>
+            <span>{testingSpeaker ? t('再生中...', 'Playing...') : t('スピーカーをテスト', 'Test speaker')}</span>
           </button>
         )}
 
@@ -592,7 +604,7 @@ export default function PreJoinScreen({
             <circle cx="9" cy="9" r="2" />
             <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
           </svg>
-          <span>{backgroundPanelOpen ? '背景エフェクトを閉じる' : '背景エフェクトを設定'}</span>
+          <span>{backgroundPanelOpen ? t('背景エフェクトを閉じる', 'Close background effects') : t('背景エフェクトを設定', 'Set background effects')}</span>
         </button>
 
         <PreJoinBackgroundPanel open={backgroundPanelOpen} state={backgroundState} />
@@ -603,7 +615,7 @@ export default function PreJoinScreen({
           disabled={!ready || submitDisabled}
           className="w-full py-3 bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold text-sm rounded-xl shadow-sm transition-all active:scale-95"
         >
-          {submitDisabled ? (submitDisabledLabel ?? joinLabel) : joinLabel}
+          {submitDisabled ? (submitDisabledLabel ?? joinText) : joinText}
         </button>
       </div>
     </div>

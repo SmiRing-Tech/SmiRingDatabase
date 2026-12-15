@@ -1,11 +1,13 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { Plus, Search, X } from 'lucide-react';
+import { useT } from '../../lib/locale';
 
 export const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '🙏', '👏', '💯'];
 
 interface EmojiCategory {
   id: string;
   name: string;
+  nameEn: string;
   icon: string;
   emojis: string[];
 }
@@ -14,6 +16,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'smileys',
     name: '表情・感情',
+    nameEn: 'Smileys & emotion',
     icon: '😊',
     emojis: [
       '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '😉',
@@ -30,6 +33,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'gestures',
     name: 'ジェスチャー・人',
+    nameEn: 'Gestures & people',
     icon: '👍',
     emojis: [
       '👍', '👎', '👊', '✊', '🤛', '🤜', '👏', '🙌', '👐', '🤲',
@@ -41,6 +45,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'hearts',
     name: 'ハート・気持ち',
+    nameEn: 'Hearts & feelings',
     icon: '❤️',
     emojis: [
       '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔',
@@ -51,6 +56,7 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
   {
     id: 'celebration',
     name: '祝・記号',
+    nameEn: 'Celebration & symbols',
     icon: '🎉',
     emojis: [
       '🎉', '🎊', '🎈', '🎁', '🎂', '🏆', '🥇', '🥈', '🥉', '🎖️',
@@ -73,6 +79,7 @@ export default function EmojiPickerPopover({
   placement = 'top',
   align = 'left',
 }: EmojiPickerPopoverProps) {
+  const t = useT();
   const [isExpanded, setIsExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>(EMOJI_CATEGORIES[0].id);
@@ -141,7 +148,7 @@ export default function EmojiPickerPopover({
             type="button"
             onClick={() => setIsExpanded(true)}
             className="p-1.5 rounded-full hover:bg-gray-800 text-gray-400 hover:text-white transition-colors"
-            title="すべての絵文字を見る"
+            title={t('すべての絵文字を見る', 'Show all emojis')}
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -158,7 +165,7 @@ export default function EmojiPickerPopover({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="絵文字を検索..."
+                placeholder={t('絵文字を検索...', 'Search emojis...')}
                 className="w-full bg-gray-800 text-xs text-white pl-8 pr-2 py-1.5 rounded-xl outline-none focus:ring-1 focus:ring-sky-500 border border-gray-700/60 placeholder:text-gray-500"
               />
             </div>
@@ -166,6 +173,7 @@ export default function EmojiPickerPopover({
               type="button"
               onClick={onClose}
               className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+              title={t('閉じる', 'Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -184,7 +192,7 @@ export default function EmojiPickerPopover({
                       ? 'bg-gray-800 text-white shadow-xs font-bold'
                       : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/50'
                   }`}
-                  title={cat.name}
+                  title={t(cat.name, cat.nameEn)}
                 >
                   <span className="text-sm">{cat.icon}</span>
                 </button>
@@ -208,7 +216,7 @@ export default function EmojiPickerPopover({
                 ))
               ) : (
                 <div className="col-span-7 py-6 text-center text-xs text-gray-500">
-                  絵文字が見つかりませんでした
+                  {t('絵文字が見つかりませんでした', 'No emojis found')}
                 </div>
               )
             ) : (

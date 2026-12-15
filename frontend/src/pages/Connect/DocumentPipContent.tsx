@@ -36,6 +36,8 @@ import { useParticipantReactions, useReactionActions } from '../../contexts/Reac
 import { TileReactionOverlay } from '../../components/Connect/callLayout/TileReactionOverlay';
 import { PIP_REACTION_EMOJIS } from '../../types/reactions';
 import { FloatingReactionsStream } from '../../components/Connect/FloatingReactionsStream';
+import { REACTION_LABELS_EN } from '../../lib/reactionLabels';
+import { useT } from '../../lib/locale';
 
 interface DocumentPipContentProps {
   roomTitle?: string;
@@ -62,6 +64,7 @@ function PipParticipantTile({
   // runs a different number of times depending on the branch taken, which React
   // rejects the moment the condition ever flips.
   const [imgError, setImgError] = useState(false);
+  const t = useT();
 
   const participant = trackRef?.participant;
   const reactions = useParticipantReactions(participant?.identity);
@@ -91,7 +94,7 @@ function PipParticipantTile({
   const isMicMuted = !micPub || micPub.isMuted || !micPub.isSubscribed;
   const isEffectivelySpeaking = Boolean(isSpeaking && !isMicMuted);
 
-  const displayName = participant.name || participant.identity || '参加者';
+  const displayName = participant.name || participant.identity || t('参加者', 'Participant');
 
   return (
     <div
@@ -160,7 +163,7 @@ function PipParticipantTile({
           />
           <span className="font-semibold truncate">
             {displayName}
-            {isScreenShare && ' (共有中)'}
+            {isScreenShare && ` ${t('(共有中)', '(sharing)')}`}
           </span>
         </div>
         {isEffectivelySpeaking && (
@@ -181,6 +184,7 @@ export default function DocumentPipContent({
   pinnedIds,
   isRecording,
 }: DocumentPipContentProps) {
+  const t = useT();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const speakingParticipants = useSpeakingParticipants();
   const syncRecording = useRecordingSync();
@@ -452,7 +456,7 @@ export default function DocumentPipContent({
               {chat.lastNotificationMessage.text}
             </p>
           </div>
-          <span className="text-[10px] text-sky-400 font-bold shrink-0">開く</span>
+          <span className="text-[10px] text-sky-400 font-bold shrink-0">{t('開く', 'Open')}</span>
         </div>
       )}
 
@@ -462,13 +466,13 @@ export default function DocumentPipContent({
           {isRecording ? (
             <div className="flex items-center gap-1 px-1.5 py-0.5 bg-rose-500/15 border border-rose-500/30 rounded-md text-[10px] font-bold text-rose-400 animate-pulse shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-              <span>録画中</span>
+              <span>{t('録画中', 'Recording')}</span>
             </div>
           ) : (
             <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
           )}
           <span className="font-bold text-xs text-gray-200 truncate max-w-[100px] sm:max-w-[150px]">
-            {roomTitle || 'ミーティング'}
+            {roomTitle || t('ミーティング', 'Meeting')}
           </span>
         </div>
 
@@ -482,7 +486,7 @@ export default function DocumentPipContent({
                 ? 'bg-sky-600/90 text-white font-bold'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'
             }`}
-            title="グリッド表示（全員）"
+            title={t('グリッド表示（全員）', 'Grid view (everyone)')}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
           </button>
@@ -495,7 +499,7 @@ export default function DocumentPipContent({
                 ? 'bg-sky-600/90 text-white font-bold'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'
             }`}
-            title="スピーカー表示（話者のみ）"
+            title={t('スピーカー表示（話者のみ）', 'Speaker view (active speaker only)')}
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -508,7 +512,7 @@ export default function DocumentPipContent({
                 ? 'bg-amber-600/80 text-white font-bold'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'
             }`}
-            title={hideSelf ? '自分を表示する' : '自分を非表示にする'}
+            title={hideSelf ? t('自分を表示する', 'Show yourself') : t('自分を非表示にする', 'Hide yourself')}
           >
             {hideSelf ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           </button>
@@ -522,7 +526,7 @@ export default function DocumentPipContent({
               onClose();
             }}
             className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 text-xs ml-0.5 transition-colors"
-            title="通話に戻る"
+            title={t('通話に戻る', 'Back to call')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -554,7 +558,7 @@ export default function DocumentPipContent({
             {filteredTracks.length === 0 && (
               <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-1">
                 <Users className="w-6 h-6 opacity-40" />
-                <p className="text-xs font-semibold">参加者がいません</p>
+                <p className="text-xs font-semibold">{t('参加者がいません', 'No participants')}</p>
               </div>
             )}
           </div>
@@ -588,7 +592,7 @@ export default function DocumentPipContent({
               ) : (
                 <div className="flex flex-col items-center justify-center text-gray-500 gap-2">
                   <Radio className="w-7 h-7 opacity-40 animate-pulse text-sky-400" />
-                  <p className="text-xs font-semibold">話者を待機中...</p>
+                  <p className="text-xs font-semibold">{t('話者を待機中...', 'Waiting for a speaker...')}</p>
                 </div>
               )}
             </div>
@@ -624,7 +628,7 @@ export default function DocumentPipContent({
               ? 'bg-slate-800/90 text-white border-slate-700 hover:bg-slate-700'
               : 'bg-rose-500/20 text-rose-400 border-rose-500/50 hover:bg-rose-500/30'
           }`}
-          title={isMicrophoneEnabled ? 'マイクをミュート' : 'マイクをオン'}
+          title={isMicrophoneEnabled ? t('マイクをミュート', 'Mute microphone') : t('マイクをオン', 'Unmute microphone')}
         >
           {isMicrophoneEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
         </button>
@@ -637,7 +641,7 @@ export default function DocumentPipContent({
               ? 'bg-slate-800/90 text-white border-slate-700 hover:bg-slate-700'
               : 'bg-rose-500/20 text-rose-400 border-rose-500/50 hover:bg-rose-500/30'
           }`}
-          title={isCameraEnabled ? 'カメラをオフ' : 'カメラをオン'}
+          title={isCameraEnabled ? t('カメラをオフ', 'Turn camera off') : t('カメラをオン', 'Turn camera on')}
         >
           {isCameraEnabled ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
         </button>
@@ -646,7 +650,7 @@ export default function DocumentPipContent({
         <button
           onClick={() => setCurrentTab('chat')}
           className="relative p-2 rounded-xl border border-slate-700 bg-slate-800/90 text-white hover:bg-slate-700 transition-all active:scale-90 flex items-center justify-center"
-          title="チャットを開く"
+          title={t('チャットを開く', 'Open chat')}
         >
           <MessageSquare className="w-4 h-4 text-white" />
           {chat.totalUnreadCount > 0 && (
@@ -664,7 +668,7 @@ export default function DocumentPipContent({
               ? 'bg-sky-600/90 text-white border-sky-500 shadow-md shadow-sky-600/30'
               : 'bg-slate-800/90 text-white border-slate-700 hover:bg-slate-700'
           }`}
-          title="リアクション"
+          title={t('リアクション', 'Reactions')}
         >
           <Smile className="w-4 h-4 text-gray-200" />
         </button>
@@ -674,10 +678,10 @@ export default function DocumentPipContent({
           <button
             onClick={handleStopScreenShare}
             className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-rose-900/30 transition-all active:scale-90 animate-in fade-in zoom-in-95 duration-200"
-            title="画面共有を停止してPiPを閉じる"
+            title={t('画面共有を停止してPiPを閉じる', 'Stop sharing and close the PiP window')}
           >
             <ScreenShareOff className="w-3.5 h-3.5" />
-            <span>共有停止</span>
+            <span>{t('共有停止', 'Stop sharing')}</span>
           </button>
         )}
       </footer>
@@ -691,7 +695,9 @@ export default function DocumentPipContent({
             onClick={() => setShowReactionPicker(false)}
           />
           <div className="fixed bottom-[58px] left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 p-1.5 bg-gray-900/95 border border-gray-700/80 backdrop-blur-xl rounded-2xl shadow-2xl shadow-black/80 animate-in fade-in slide-in-from-bottom-2 duration-150">
-            {PIP_REACTION_EMOJIS.map((emoji) => (
+            {PIP_REACTION_EMOJIS.map((emoji) => {
+              const label = t(emoji.label, REACTION_LABELS_EN[emoji.id] ?? emoji.label);
+              return (
               <button
                 key={emoji.id}
                 type="button"
@@ -699,17 +705,18 @@ export default function DocumentPipContent({
                   reactionActions?.sendReaction(emoji.id);
                   setShowReactionPicker(false);
                 }}
-                title={emoji.label}
+                title={label}
                 className="w-9 h-9 flex items-center justify-center rounded-xl transition-all duration-150 hover:bg-white/10 hover:scale-125 active:scale-95"
               >
                 <img
                   src={emoji.src}
-                  alt={emoji.label}
+                  alt={label}
                   className="w-6 h-6 object-contain pointer-events-none drop-shadow select-none"
                   loading="eager"
                 />
               </button>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DoorOpen } from 'lucide-react';
 import type { PendingMiniRoomMove } from '../../hooks/useMiniRooms';
+import { useT } from '../../lib/locale';
 
 const TICK_MS = 250;
 
@@ -19,6 +20,7 @@ export default function MiniRoomMoveToast({ pendingMove }: { pendingMove: Pendin
 }
 
 function Countdown({ pendingMove }: { pendingMove: PendingMiniRoomMove }) {
+  const t = useT();
   const [remainingMs, setRemainingMs] = useState(pendingMove.etaMs);
 
   useEffect(() => {
@@ -35,7 +37,10 @@ function Countdown({ pendingMove }: { pendingMove: PendingMiniRoomMove }) {
       <div className="flex items-center gap-3 px-4 py-2 bg-sky-950/90 border border-sky-500/50 backdrop-blur-md rounded-2xl shadow-2xl text-white">
         <DoorOpen className="w-4 h-4 text-sky-400 animate-pulse shrink-0" />
         <span className="text-xs font-semibold">
-          まもなく「{pendingMove.destinationName}」に移動します（{seconds}秒）
+          {t(
+            `まもなく「${pendingMove.destinationName}」に移動します（${seconds}秒）`,
+            `Moving to "${pendingMove.destinationName}" shortly (${seconds}s)`,
+          )}
         </span>
       </div>
     </div>
