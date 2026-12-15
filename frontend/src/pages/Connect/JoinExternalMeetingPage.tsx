@@ -4,7 +4,8 @@ import { AlertTriangle, Loader2, Video } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 import { GuestAuthScope } from '../../context/AuthContext';
 import CallRoomPage from './CallRoomPage';
-import { LOCALE_QUERY_PARAM, LocaleProvider, parseLocale, useT } from '../../lib/locale';
+import { LOCALE_QUERY_PARAM, parseLocale, useT } from '../../lib/locale';
+import { LocaleProvider } from '../../lib/LocaleProvider';
 
 interface InviteInfo {
   room_id: string;

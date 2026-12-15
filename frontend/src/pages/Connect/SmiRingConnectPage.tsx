@@ -231,36 +231,34 @@ export default function SmiRingConnectPage() {
 
         <div className="flex items-center gap-1.5 flex-wrap">
           {room.meeting_type === 'external' && room.invite_token ? (
-            <>
-            <button
-              type="button"
-              onClick={() => copyInviteUrl(room.invite_token!)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono text-gray-600 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 hover:border-blue-200 px-2.5 py-1 rounded-lg transition-colors group cursor-pointer active:scale-95"
-              title="外部共有用URLをコピー"
-            >
-              <Link2 className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
-              <span>外部共有URL</span>
-              {copiedId === `invite:${room.invite_token}` ? (
-                <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => copyInviteUrl(room.invite_token!, 'en')}
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono text-gray-600 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 hover:border-blue-200 px-2.5 py-1 rounded-lg transition-colors group cursor-pointer active:scale-95"
-              title="英語表示の外部共有URLをコピー"
-            >
-              <Link2 className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
-              <span>外部共有URL (EN)</span>
-              {copiedId === `invite-en:${room.invite_token}` ? (
-                <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
-              )}
-            </button>
-            </>
+            <div className="inline-flex items-stretch text-[11px] font-mono text-gray-600 bg-slate-50 border border-slate-200 rounded-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={() => copyInviteUrl(room.invite_token!)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 hover:bg-blue-50 hover:text-blue-700 transition-colors group cursor-pointer active:scale-95"
+                title="外部共有用URLをコピー（日本語表示）"
+              >
+                <Link2 className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
+                <span>外部共有URL</span>
+                {copiedId === `invite:${room.invite_token}` ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-gray-400 group-hover:text-blue-600 shrink-0" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => copyInviteUrl(room.invite_token!, 'en')}
+                className="inline-flex items-center gap-1 px-2 py-1 border-l border-slate-200 font-bold hover:bg-blue-50 hover:text-blue-700 transition-colors group cursor-pointer active:scale-95"
+                title="英語表示の外部共有用URLをコピー"
+              >
+                {copiedId === `invite-en:${room.invite_token}` ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                ) : (
+                  <span>EN</span>
+                )}
+              </button>
+            </div>
           ) : (
             <button
               type="button"

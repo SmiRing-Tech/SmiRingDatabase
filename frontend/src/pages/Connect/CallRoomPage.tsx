@@ -4303,8 +4303,16 @@ export default function CallRoomPage({
 
   const postCallPath = anonymousInvite ? '/' : '/connect';
 
+  // Browsers only let a script close a tab it opened itself; an invite-link guest's tab was opened
+  // by a plain link, so close() can silently do nothing. A guest has nowhere to go back to, so
+  // instead of navigating away we tell them to close the tab.
+  const [closeBlocked, setCloseBlocked] = useState(false);
   const handleCloseWindow = () => {
     window.close();
+    if (anonymousInvite) {
+      setTimeout(() => setCloseBlocked(true), 300);
+      return;
+    }
     navigate(postCallPath);
   };
 
@@ -4316,7 +4324,11 @@ export default function CallRoomPage({
         </div>
         <h1 className="text-2xl font-black mb-2">{t('通話を終了しました', 'The call has ended')}</h1>
         <p className="text-sm text-gray-400 mb-8 max-w-sm">
-          {t('このタブを閉じるか、SmiRingConnectのトップページに戻ることができます。', 'You can close this tab or go back to the SmiRing Connect home page.')}
+          {anonymousInvite
+            ? closeBlocked
+              ? t('このタブは自動では閉じられませんでした。お手数ですが、ブラウザのタブを手動で閉じてください。', "This tab couldn't be closed automatically. Please close it yourself.")
+              : t('通話は終了しました。このタブを閉じてください。', 'The call is over. You can close this tab.')
+            : t('このタブを閉じるか、SmiRingConnectのトップページに戻ることができます。', 'You can close this tab or go back to the SmiRing Connect home page.')}
         </p>
         <div className="flex gap-3">
           <button
@@ -4325,12 +4337,14 @@ export default function CallRoomPage({
           >
             {t('タブを閉じる', 'Close tab')}
           </button>
-          <button
-            onClick={() => navigate(postCallPath)}
-            className="px-6 py-3 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-sm rounded-xl border border-gray-700 transition-all active:scale-95"
-          >
-            {t('ルーム一覧に戻る', 'Back to rooms')}
-          </button>
+          {!anonymousInvite && (
+            <button
+              onClick={() => navigate(postCallPath)}
+              className="px-6 py-3 bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold text-sm rounded-xl border border-gray-700 transition-all active:scale-95"
+            >
+              {t('ルーム一覧に戻る', 'Back to rooms')}
+            </button>
+          )}
         </div>
       </div>
     );

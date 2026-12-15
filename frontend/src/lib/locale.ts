@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 
 /**
  * UI language for the SmiRing Connect screens an external invite-link guest sees.
@@ -35,11 +35,7 @@ export function withLocale(inviteUrl: string, locale: Locale): string {
   }
 }
 
-const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
-
-export function LocaleProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
-  return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
-}
+export const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
 
 export function useLocale(): Locale {
   return useContext(LocaleContext);
