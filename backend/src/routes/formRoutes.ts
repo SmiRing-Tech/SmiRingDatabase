@@ -33,8 +33,10 @@ function parseGuestInfo(raw: unknown): { name: string } | null {
   return name ? { name } : null;
 }
 
-function guestDisplayName(guestInfo: { name?: string } | null): string {
-  return guestInfo?.name ? `${guestInfo.name}（ゲスト）` : 'ゲスト';
+/** Display name for a response with no user_id: a guest's, or one kept after its author's account was deleted. */
+function accountlessDisplayName(response: { guest_key: string | null; guest_info: { name?: string } | null }): string {
+  if (!response.guest_key) return '退会したユーザー';
+  return response.guest_info?.name ? `${response.guest_info.name}（ゲスト）` : 'ゲスト';
 }
 
 // ==========================================
@@ -709,7 +711,7 @@ router.get('/api/forms/:id/responses', authenticate, async (req: Request, res: R
   try {
     const { data: responses, error: responseError } = await supabase
       .from('form_response_mappings')
-      .select('id, user_id, guest_info, status, submitted_at, updated_at, content, is_anonymous')
+      .select('id, user_id, guest_key, guest_info, status, submitted_at, updated_at, content, is_anonymous')
       .eq('form_id', formId)
       .eq('status', 'submitted')
       .order('submitted_at', { ascending: true });
@@ -742,7 +744,7 @@ router.get('/api/forms/:id/responses', authenticate, async (req: Request, res: R
 
     const result = await Promise.all(responses.map(async r => {
       const isAnon = r.is_anonymous;
-      const isGuest = !r.user_id;
+      const hasAccount = !!r.user_id;
       const profile = isAnon ? null : profileMap.get(r.user_id);
 
       const content = { ...(r.content || {}) };
@@ -759,13 +761,13 @@ router.get('/api/forms/:id/responses', authenticate, async (req: Request, res: R
 
       return {
         response_id: r.id,
-        user_id: isAnon ? `anon_${r.id}` : isGuest ? `guest_${r.id}` : r.user_id,
+        user_id: isAnon ? `anon_${r.id}` : hasAccount ? r.user_id : `${r.guest_key ? 'guest' : 'deleted'}_${r.id}`,
         is_anonymous: isAnon,
         submitted_at: r.submitted_at,
         updated_at: r.updated_at,
         name_english: isAnon
           ? '匿名ユーザー'
-          : isGuest ? guestDisplayName(r.guest_info) : (profile?.name_english || '不明なユーザー'),
+          : hasAccount ? (profile?.name_english || '不明なユーザー') : accountlessDisplayName(r),
         name_kanji: isAnon ? '' : (profile?.name_kanji || ''),
         avatar_link: isAnon ? null : (profile?.avatar_link || null),
         content: content,
@@ -789,7 +791,7 @@ router.get('/api/form-responses/:responseId', authenticate, async (req: Request,
     // 1. 回答本体を取得
     const { data: response, error: responseError } = await supabase
       .from('form_response_mappings')
-      .select('id, form_id, user_id, guest_info, content, status, submitted_at, is_anonymous')
+      .select('id, form_id, user_id, guest_key, guest_info, content, status, submitted_at, is_anonymous')
       .eq('id', responseId)
       .single();
 
@@ -851,7 +853,7 @@ router.get('/api/form-responses/:responseId', authenticate, async (req: Request,
         id: user_id,
         name_english: is_anonymous
           ? '匿名ユーザー'
-          : !user_id ? guestDisplayName(response.guest_info) : (profile?.name_english || '不明なユーザー'),
+          : !user_id ? accountlessDisplayName(response) : (profile?.name_english || '不明なユーザー'),
         name_kanji: is_anonymous ? '' : (profile?.name_kanji || ''),
         avatar_link: is_anonymous ? null : avatarUrl,
       },

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { resolveAvatarUrl, getSignedFileUrl } from '../lib/r2';
 import { answerToText } from '../lib/ai';
 import { queueIndexWork } from '../lib/vectorIndexer';
+import { listAccountFiles, deleteFiles } from '../lib/accountFiles';
 import { authenticate } from '../middleware/authenticate';
 
 const router = Router();
@@ -639,11 +640,22 @@ router.get('/api/basic_profile_info/:id', authenticate, async (req: Request, res
 
 // 自分のアカウントを削除
 // ⚠️ Service Role Key（管理者権限）が必要なため、フロントではなくバックエンドで実行する
+// DB上の後始末は外部キーと handle_user_deletion トリガーが行う（個人データは消え、提出済みの回答は匿名で残る）
 router.delete('/api/account/me', authenticate, async (req: Request, res: Response) => {
   try {
+    const userId = req.user!.id;
+    const files = await listAccountFiles(userId);
+
     // Supabase Admin APIでユーザーを削除（関連するAuth情報も全消し）
-    const { error: deleteError } = await supabase.auth.admin.deleteUser(req.user!.id);
+    const { error: deleteError } = await supabase.auth.admin.deleteUser(userId);
     if (deleteError) throw deleteError;
+
+    // アカウントが確実に消えてからファイルを消す（逆順だと、削除失敗時に写真だけ失われる）。
+    // ここで失敗しても退会自体は完了しているので、手動で消せるようログに残して成功を返す
+    const failed = await deleteFiles(files);
+    if (failed.length > 0) {
+      console.error(`[Account] 退会済みユーザー ${userId} のファイルが ${failed.length} 件残っています:`, failed);
+    }
 
     res.json({ message: 'アカウントを削除しました' });
 

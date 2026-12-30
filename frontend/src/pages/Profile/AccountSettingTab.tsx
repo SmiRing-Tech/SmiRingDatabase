@@ -313,7 +313,10 @@ export default function AccountSettingTab({ onBack }: { onBack: () => void }) {
             <div>
               <p className="text-sm font-medium text-gray-800">アカウントを削除する</p>
               <p className="text-xs text-gray-400 mt-0.5">
-                アカウントとすべてのデータは完全に削除されます。この操作は取り消せません。
+                アカウント、プロフィール、写真などの個人データは完全に削除されます。この操作は取り消せません。
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                提出済みのフォーム回答と作成したフォームは、あなたとの紐付けを外し「退会したユーザー」のものとして残ります。回答に添付したファイルは削除されます。
               </p>
             </div>
 
